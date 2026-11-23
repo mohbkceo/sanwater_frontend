@@ -66,9 +66,6 @@ const CreateAdminPage = () => {
       <Header title={t("admin.auth.create_admin_account")} />
 
       <div className="max-w-md bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <p className="text-sm text-gray-500 mb-6">
-          {t("admin.auth.create_account_description")}
-        </p>
 
         {created && (
           <div className="mb-5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 text-sm">

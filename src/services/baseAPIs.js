@@ -45,10 +45,12 @@ const leadAPI = axios.create({
     baseURL: `${import.meta.env.VITE_BACK_END_BASE_URL}/leads`,
     withCredentials: true
 })
+const ecommerceAPI = axios.create({ baseURL: `${import.meta.env.VITE_BACK_END_BASE_URL}/ecommerce`, withCredentials: true });
+export { ecommerceAPI };
 
 export { productAPI, userAPI, contentAPI, analyticsAPI, newsAPI, familyAPI, quotationAPI, shippingAPI, leadAPI } ;
 
-const allAPIs = [productAPI, userAPI, contentAPI, analyticsAPI, newsAPI, familyAPI, quotationAPI, shippingAPI, leadAPI];
+const allAPIs = [productAPI, userAPI, contentAPI, analyticsAPI, newsAPI, familyAPI, quotationAPI, shippingAPI, leadAPI, ecommerceAPI];
 
 // In production the frontend and API use different hosts, so the API's
 // host-only CSRF cookie is intentionally invisible to document.cookie on the
@@ -66,6 +68,7 @@ allAPIs.forEach(api => api.interceptors.response.use(res => {
     return res;
 },
     async (error) => {
+        if (axios.isCancel(error)) return Promise.reject(error);
         if (isCsrfError(error) && error.config && !error.config._csrfRetry) {
             error.config._csrfRetry = true;
             clearCsrfToken();

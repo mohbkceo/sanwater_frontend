@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Editor } from "@tiptap/core";
@@ -10,6 +10,15 @@ import { I18nProvider } from "../src/lib/i18n";
 import RichTextEditor from "../src/components/news/RichTextEditor";
 
 describe("News rich content", () => {
+  it('loads and replaces saved HTML without reporting an editorial change',async()=>{
+    localStorage.setItem('lang','en');
+    const changed=vi.fn();const view=value=><MemoryRouter><I18nProvider><RichTextEditor value={value} onChange={changed}/></I18nProvider></MemoryRouter>;
+    const {container,rerender}=render(view('<p>Existing article</p>'));
+    await waitFor(()=>expect(container.querySelector('.ProseMirror')?.textContent).toContain('Existing article'));
+    expect(changed).not.toHaveBeenCalled();rerender(view('<h2>Restored revision</h2><p>Body</p>'));
+    await waitFor(()=>expect(container.querySelector('.ProseMirror')?.textContent).toContain('Restored revision'));
+    expect(changed).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Table'}));await waitFor(()=>expect(changed).toHaveBeenCalled());
+  });
   it("recognizes supported YouTube URLs and rejects foreign hosts", () => {
     expect(youtubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
     expect(youtubeId("https://youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");

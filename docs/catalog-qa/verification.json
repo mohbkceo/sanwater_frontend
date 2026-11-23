@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-23",
+  "backend": {
+    "tests": 134,
+    "passed": 134,
+    "failed": 0,
+    "skipped": 0,
+    "syntax": "passed"
+  },
+  "frontend": {
+    "unitTests": 14,
+    "uiTests": 68,
+    "failed": 0,
+    "build": "passed",
+    "lintErrors": 0,
+    "existingLintWarnings": 5,
+    "adminI18nIssues": 0
+  },
+  "browser": {
+    "checks": 13,
+    "editorLanguages": [
+      "en",
+      "fr",
+      "ar"
+    ],
+    "widths": [
+      1440,
+      768,
+      390
+    ],
+    "mobileSections": [
+      "products",
+      "families",
+      "shipping",
+      "analytics"
+    ],
+    "pageOverflow": false,
+    "keyboardFocus": "verified"
+  },
+  "migration": {
+    "existingDatabaseExecuted": false,
+    "testedWithDisposableDatabases": true,
+    "cliHelp": "passed"
+  },
+  "liveCloudinaryUploadsVerified": false,
+  "deploymentPerformed": false
+}

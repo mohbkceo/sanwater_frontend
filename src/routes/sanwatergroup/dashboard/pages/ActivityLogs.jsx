@@ -1,6 +1,7 @@
+import AdminDialog from "@/components/shared_uis/AdminDialog";
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { analyticsAPI } from '@/services/baseAPIs';
-import { Header } from '@/components';
+import { PageHeader } from '@/components/dashboard/AdminUI';
 import { useTranslation } from '@/lib/i18n';
 import { useIntelligenceCopy } from '@/lib/intelligenceCopy';
 
@@ -108,7 +109,7 @@ function ActivityLogs() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Header title={t('admin.activity.title')} />
+      <PageHeader eyebrow={t('design.administration')} title={t('admin.activity.title')} />
       <section className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm" aria-label={t('admin.activity.title')}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <label className="text-xs font-medium text-gray-600">{t('admin.activity.admin')}
@@ -136,7 +137,10 @@ function ActivityLogs() {
         <label className="mt-3 block text-xs font-medium text-gray-600">{t('admin.common.search')}
           <input type="search" value={filters.search} onChange={(event) => updateFilter('search', event.target.value)} placeholder={t('admin.activity.description')} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" />
         </label>
+        <details className="mt-2">
+          <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium">{t("admin.b2b.more_filters")}</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium text-gray-600">{tx('Subject ID')}<input value={filters.targetId} onChange={event => updateFilter('targetId', event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label><label className="text-xs font-medium text-gray-600">{tx('Event name')}<input value={filters.eventName} onChange={event => updateFilter('eventName', event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label></div>
+        </details>
       </section>
 
       <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
@@ -173,8 +177,7 @@ function ActivityLogs() {
         </div>
       </div>
 
-      {selected && <div className="fixed inset-0 z-50 flex justify-end bg-black/40" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
-        <aside role="dialog" aria-modal="true" aria-labelledby="audit-detail-title" className="h-full w-full max-w-xl overflow-y-auto bg-white shadow-2xl">
+      {selected && <AdminDialog labelledBy="audit-detail-title" onClose={() => setSelected(null)} className="inset-y-0 end-0 start-auto m-0 h-dvh max-h-none w-full max-w-xl overflow-y-auto">
           <div className="sticky top-0 flex items-start justify-between border-b bg-white px-6 py-5"><div><p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{t('admin.activity.audit_record')}</p><h2 id="audit-detail-title" className="mt-1 text-xl font-semibold text-gray-900">{entityName(selected)}</h2></div><button type="button" aria-label={t('admin.activity.close_details')} onClick={() => setSelected(null)} className="rounded-lg px-3 py-1 text-2xl leading-none text-gray-500 hover:bg-gray-100">×</button></div>
           <div className="space-y-6 px-6 py-5">
             <dl className="grid grid-cols-2 gap-4 text-sm">
@@ -191,8 +194,7 @@ function ActivityLogs() {
               {getChanges(selected).length ? <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-100">{getChanges(selected).map((change, index) => <li key={`${change.field}-${index}`} className="px-3 py-3"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><span className="text-sm font-medium text-gray-800">{change.label || change.field}</span><span className="break-words text-sm text-gray-600 sm:max-w-[65%] sm:text-end">{formatChange(change, t)}</span></div><ImageChange change={change} t={t} /></li>)}</ul> : <p className="mt-2 text-sm text-gray-500">{t('admin.activity.no_changes')}</p>}
             </section>
           </div>
-        </aside>
-      </div>}
+      </AdminDialog>}
     </div>
   );
 }

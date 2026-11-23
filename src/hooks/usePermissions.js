@@ -39,17 +39,27 @@ export function hasPermission({ role, permissions }, required) {
   return requiredList.some((p) => userPermissions.includes(p) || (legacyReadFallback && /^analytics\.(?:overview|marketing|products|sales|hiring|content)\.view$/.test(p) && userPermissions.includes('analytics.view')));
 }
 
+const requests = new Map();
+
+function readSecurityInfo(account) {
+  if (!requests.has(account)) {
+    requests.set(account, getSecurityInfo().finally(() => requests.delete(account)));
+  }
+  return requests.get(account);
+}
+
 export function usePermissions() {
   const [auth, setAuth] = useState(() => getCachedAuth());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
+    const account = localStorage.getItem('public_id');
     (async () => {
       try {
-        const res = await getSecurityInfo();
+        const res = await readSecurityInfo(account);
         const info = res?.data || res?.result || res;
-        if (mounted && info && info.role) {
+        if (mounted && info?.role && localStorage.getItem('public_id') === account) {
           const fresh = { role: info.role, persona: info.persona || 'general_admin', permissions: info.permissions || [] };
           setCachedAuth(fresh);
           setAuth(fresh);

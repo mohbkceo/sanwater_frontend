@@ -1,80 +1,36 @@
+import { Link, useSearchParams } from "react-router-dom";
+import ProductForm from "@/components/products/ProductForm";
 import { useTranslation } from "@/lib/i18n";
-import ProductForm from '@/components/products/ProductForm';
-import GoBacKButton from '@/components/shared_uis/gobackbutton';
-import { getProduct } from '@/services/products/productServices';
-import { Package } from 'lucide-react';
-import React from 'react'
-import { useState } from 'react';
-import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom'
+import { SANWATERGROUPROUTES as routes } from "@/configs/routes/routesConfig";
+import { useReport } from "@/components/dashboard/intelligence/useReport";
+import { ErrorState } from "@/components/dashboard/intelligence/ui";
+import { getProduct } from "@/services/products/productServices";
 
-function useQuery(){
-    return new URLSearchParams(useLocation().search)
-}
-
-function validateSearching(serialNumber){
-    if(!serialNumber || !serialNumber.startsWith(`product`)){
-        return false;
-    }
-    return true;
-}
-
-
-
-function EditProductPage() {
+function ProductEditor({ serialNumber }) {
   const { t } = useTranslation();
-  const getQuery = useQuery()
-  const serialNumber = getQuery.get(`serialNumber`);
-
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(false);
-  
-  async function searchProduct(serialNumber) {
-    setLoading(true);
-    try {
-        const result = await getProduct(serialNumber, { isAdmin: true });
-        setProduct(result.data);
-    } catch (error) {
-        console.log(error)
-    } finally {
-        setLoading(false);
-    }
-    
-  }
-  
-  useEffect(() => {
-    if(!validateSearching(serialNumber)) {
-        return;
-    };
-    
-    searchProduct(serialNumber);
-  }, [serialNumber])
-
-  if(loading) return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {[...Array(1)].map((_, i) => (
-            <div key={i} className="h-64 bg-slate-200 animate-pulse rounded-xl" />
-          ))}
-    </div>
-  )
-  if(!product) return (
-    <div className="flex flex-col items-center justify-center py-24 bg-white border border-dashed border-slate-300 rounded-2xl">
-          <div className="bg-slate-100 p-4 rounded-full mb-4">
-            <Package size={32} className="text-slate-400" />
-          </div>
-          <h3 className="text-lg font-semibold text-slate-900">{t("admin.products.no_product_found")}</h3>
-          <p className="text-slate-500 max-w-xs text-center mt-2">
-            {t("admin.products.no_product_has_been_found")}
-          </p>
-    </div>
-  )
-
-  return (
-    <div className='mx-auto w-full max-w-[1640px] px-3 py-6 sm:px-6'>
-    <GoBacKButton text={t("admin.common.back")} />
-    <ProductForm product={product} />
-    </div>
-  )
+  const report = useReport(() => getProduct(serialNumber, { isAdmin: true }).then((result) => result.data), serialNumber);
+  if (report.loading) return <p role="status">{t("commerce.loading")}</p>;
+  if (report.error && (report.error.response?.status ?? report.error.status) !== 404) return <ErrorState retry={report.retry} />;
+  return report.data ? <ProductForm product={report.data} /> : <MissingProduct />;
 }
 
-export default EditProductPage
+function MissingProduct() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const listParams = new URLSearchParams(params);
+  listParams.delete("serialNumber");
+  return (
+    <div className="space-y-2">
+      <h1 className="text-xl font-semibold">{t("admin.products.no_product_found")}</h1>
+      <Link className="inline-flex min-h-11 items-center font-semibold text-blue-800 underline" to={{ pathname: routes.products.list.fullPath, search: listParams.toString() }}>
+        {t("admin.products.products")}
+      </Link>
+    </div>
+  );
+}
+
+export default function EditProductPage() {
+  const [params] = useSearchParams();
+  const serialNumber = params.get("serialNumber")?.trim();
+  return serialNumber ? <ProductEditor key={serialNumber} serialNumber={serialNumber} /> : <MissingProduct />;
+}

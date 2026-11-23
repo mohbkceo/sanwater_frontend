@@ -228,6 +228,22 @@ export default function ProductCard({
               {product.serialNumber || "—"}
             </span>
           </div>
+
+          <div className="flex items-center justify-between gap-4 px-3.5 py-3">
+            <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">
+              {t("admin.products.price")}
+            </span>
+
+            <span className="max-w-[55%] truncate text-xs font-semibold text-slate-900">
+              {product.prices?.productPrice != null
+                ? new Intl.NumberFormat(undefined, {
+                    style: "currency",
+                    currency: "DZD",
+                    maximumFractionDigits: 0,
+                  }).format(product.prices.productPrice)
+                : "—"}
+            </span>
+          </div>
         </div>
 
         {/* =================================================

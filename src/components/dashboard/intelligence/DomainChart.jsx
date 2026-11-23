@@ -1,36 +1,25 @@
 import { useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useIntelligenceCopy } from '@/lib/intelligenceCopy';
-import { chartDataForDomain, domainChartConfig } from './domainChartData';
+import { useTranslation } from '@/lib/i18n';
+import { domainChartConfig } from './domainChartData';
+import { ColumnChart, DistributionChart, TimeSeriesChart, RelationshipChart, ProfileChart } from './Charts';
 
-export default function DomainChart({ domain, report, compact = false }) {
-  const tx = useIntelligenceCopy();
-  const config = domainChartConfig[domain];
-  const [metric, setMetric] = useState(() => Object.keys(config?.metrics || {})[0] || '');
-  if (!config) return null;
-  const selectedMetric = config.metrics[metric] ? metric : Object.keys(config.metrics)[0];
-  const rows = chartDataForDomain(domain, report, selectedMetric, compact ? 5 : 8);
-  const height = Math.max(compact ? 180 : 240, rows.length * (compact ? 36 : 42) + 35);
-
-  return <div className={compact ? 'mt-5 border-t border-slate-100 pt-4' : ''}>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-xs text-slate-500">{tx('Selected period')} · {tx(config.metrics[selectedMetric])}</p>
-      {Object.keys(config.metrics).length > 1 && <label className="text-xs text-slate-600">{tx('Metric')}
-        <select aria-label={tx('Metric')} value={selectedMetric} onChange={(event) => setMetric(event.target.value)} className="ms-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800">
-          {Object.entries(config.metrics).map(([key, label]) => <option key={key} value={key}>{tx(label)}</option>)}
-        </select>
-      </label>}
-    </div>
-    {rows.length ? <div role="img" aria-label={`${tx(config.metrics[selectedMetric])}: ${rows.map((row) => `${row.label} ${row.value}`).join(', ')}`} style={{ height }} className="w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart layout="vertical" data={rows} margin={{ top: 4, right: 18, bottom: 4, left: 8 }}>
-          <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" horizontal={false} />
-          <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-          <YAxis type="category" dataKey="label" width={compact ? 95 : 145} tickFormatter={(value) => value.length > (compact ? 14 : 22) ? `${value.slice(0, compact ? 13 : 21)}…` : value} tick={{ fontSize: 11, fill: '#475569' }} axisLine={false} tickLine={false} />
-          <Tooltip formatter={(value) => [new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value), tx(config.metrics[selectedMetric])]} labelFormatter={(label) => label} />
-          <Bar dataKey="value" fill="#2563eb" radius={[0, 6, 6, 0]} maxBarSize={24} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div> : <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">{tx('No data in this period.')}</p>}
+const profiles = {
+  products:[{key:'uniqueViews',label:'Viewers'},{key:'salesIntent',label:'Sales intent'},{key:'qualifiedLeads',label:'Qualified leads'},{key:'orders',label:'Won deals'}],
+  hiring:[{key:'views',label:'Views'},{key:'applyClicks',label:'Apply clicks'},{key:'applications',label:'Applications'}],
+  content:[{key:'readers',label:'Readers'},{key:'productClicks',label:'Product clicks'},{key:'contactClicks',label:'Contact clicks'}],
+};
+export default function DomainChart({domain,report,compact=false,onRow}) {
+  const tx=useIntelligenceCopy();const {t}=useTranslation(); const config=domainChartConfig[domain];
+  const [metric,setMetric]=useState('');if(!config)return null;
+  const selected=config.metrics[metric]?metric:Object.keys(config.metrics)[0];const rows=report?.[config.rows] || []; const axes=profiles[domain];
+  return <div className="min-w-0 space-y-4">
+    {Object.keys(config.metrics).length>1 && <label className="flex items-center justify-end gap-2 text-xs text-slate-600">{tx('Metric')}<select aria-label={tx('Metric')} value={selected} onChange={event=>setMetric(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-2">{Object.entries(config.metrics).map(([key,label])=><option key={key} value={key}>{tx(label)}</option>)}</select></label>}
+    <ColumnChart rows={rows} labelKey={config.label} value={selected} title={tx('Performance chart')} unit={tx(config.metrics[selected])} period={report?.period} description={t('enhance.ranked',{count:compact?5:8,total:rows.length})} compact={compact} limit={compact?5:8} onSelect={onRow}/>
+    {!compact && <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
+      {report?.timeSeries && <TimeSeriesChart series={report.timeSeries} period={report.period}/>}
+      {report?.distribution && <DistributionChart distribution={report.distribution} period={report.period}/>}
+      {axes && <><RelationshipChart rows={rows} label={config.label} x={axes[0].key} y={axes.at(-1).key} xLabel={axes[0].label} yLabel={axes.at(-1).label} period={report?.period} onSelect={onRow}/><ProfileChart rows={rows} axes={axes} label={config.label} period={report?.period} onSelect={onRow}/></>}
+    </div>}
   </div>;
 }

@@ -43,7 +43,7 @@ export async function fetchDashboard(filters) { return (await analyticsAPI.get('
 export async function fetchDomain(domain, filters) { return (await analyticsAPI.get(`/v2/${domain}`, { params: params(filters) })).data.data; }
 export async function fetchAttention(filters) { return (await analyticsAPI.get('/v2/attention', { params: params(filters) })).data.data; }
 export async function fetchSubject(type, id, filters) { return (await analyticsAPI.get(`/v2/subjects/${type}/${id}`, { params: params(filters) })).data.data; }
-export async function fetchExplorer(filters) { return (await analyticsAPI.get('/v2/explorer', { params: params(filters) })).data.data; }
+export async function fetchExplorer(filters, signal) { return (await analyticsAPI.get('/v2/explorer', { params: params(filters), signal })).data.data; }
 export async function fetchAnalytics(filters) { return (await analyticsAPI.get('/summary', { params: params(filters) })).data.data; }
 export async function fetchBusinessAnalytics(filters) { return (await analyticsAPI.get('/business', { params: params(filters) })).data.data; }
 export async function fetchFunnelBreakdown(filters) { return (await analyticsAPI.get('/business/funnel-breakdown', { params: params(filters) })).data.data; }

@@ -1,214 +1,49 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Mail, Search } from 'lucide-react';
 import { contentAPI } from '@/services/baseAPIs';
-import { Header } from '@/components';
-import { Mail, CheckCircle, Archive, Trash2, Square, CheckSquare } from 'lucide-react';
+import { PageHeader } from '@/components/dashboard/AdminUI';
+import AdminDialog from '@/components/shared_uis/AdminDialog';
+import { ErrorState, LoadingState } from '@/components/dashboard/intelligence/ui';
+import { useReport } from '@/components/dashboard/intelligence/useReport';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PERMISSIONS } from '@/configs/permissions';
 import { useTranslation } from '@/lib/i18n';
+import useDebouncedValue from '@/hooks/useDebouncedValue';
 
-function ContactSubmissions() {
-  const { can } = usePermissions();
-  const { lang, t } = useTranslation();
-  const canManage = can(PERMISSIONS.SUBMISSIONS.MANAGE);
-
-  const [submissions, setSubmissions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedIds, setSelectedIds] = useState([]);
-
-  useEffect(() => {
-    const fetchSubmissions = async () => {
-      try {
-        const response = await contentAPI.get('/contact/submissions');
-        setSubmissions(response.data.data);
-      } catch (error) {
-        console.error('Error fetching submissions:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchSubmissions();
-  }, []);
-
-  const allSelected = useMemo(
-    () => submissions.length > 0 && selectedIds.length === submissions.length,
-    [selectedIds, submissions]
-  );
-
-  const toggleSelectOne = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
-
-  const toggleSelectAll = () => {
-    setSelectedIds(allSelected ? [] : submissions.map((s) => s._id));
-  };
-
-  const handleStatusUpdate = async (id, status) => {
-    try {
-      await contentAPI.put(`/contact/submissions/${id}`, { status });
-      setSubmissions((prev) =>
-        prev.map((s) => (s._id === id ? { ...s, status } : s))
-      );
-    } catch (error) {
-      console.error('Error updating status:', error);
-    }
-  };
-
-  const handleDeleteOne = async (id) => {
-    const ok = window.confirm(t('admin.submissions.delete_one_confirm'));
-    if (!ok) return;
-
-    try {
-      await contentAPI.delete(`/contact/submissions/${id}`);
-      setSubmissions((prev) => prev.filter((s) => s._id !== id));
-      setSelectedIds((prev) => prev.filter((x) => x !== id));
-    } catch (error) {
-      console.error('Error deleting submission:', error);
-    }
-  };
-
-  const handleDeleteSelected = async () => {
-    if (selectedIds.length === 0) return;
-
-    const ok = window.confirm(t('admin.submissions.delete_many_confirm', { count: selectedIds.length }));
-    if (!ok) return;
-
-    try {
-      await contentAPI.delete('/contact/submissions', {
-        data: { ids: selectedIds },
-      });
-
-      setSubmissions((prev) => prev.filter((s) => !selectedIds.includes(s._id)));
-      setSelectedIds([]);
-    } catch (error) {
-      console.error('Error deleting selected submissions:', error);
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-6">
-      <Header title={t('admin.submissions.title')} />
-
-      {canManage && submissions.length > 0 && (
-        <div className="flex items-center justify-between bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
-          <button
-            onClick={toggleSelectAll}
-            className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900"
-          >
-            {allSelected ? <CheckSquare size={18} /> : <Square size={18} />}
-            {allSelected ? t('admin.submissions.unselect_all') : t('admin.submissions.select_all')}
-          </button>
-
-          <button
-            onClick={handleDeleteSelected}
-            disabled={selectedIds.length === 0}
-            className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-red-700"
-          >
-            <Trash2 size={16} />
-            {t('admin.submissions.delete_selected', { count: selectedIds.length })}
-          </button>
-        </div>
-      )}
-
-      <div className="grid gap-6">
-        {loading ? (
-          <p className="text-gray-500">{t('admin.submissions.loading')}</p>
-        ) : submissions.length === 0 ? (
-          <div className="bg-white p-12 rounded-xl border border-dashed border-gray-200 text-center">
-            <p className="text-gray-400">{t('admin.submissions.empty')}</p>
-          </div>
-        ) : (
-          submissions.map((sub) => {
-            const isSelected = selectedIds.includes(sub._id);
-
-            return (
-              <div
-                key={sub._id}
-                className={`bg-white p-6 rounded-xl shadow-sm border transition-colors ${
-                  isSelected ? 'border-blue-300 ring-2 ring-blue-100' : 'border-gray-100'
-                }`}
-              >
-                <div className="flex justify-between items-start mb-4 gap-4">
-                  <div className="flex gap-4 items-start">
-                    {canManage && (
-                      <button
-                        onClick={() => toggleSelectOne(sub._id)}
-                        className="mt-1 text-gray-500 hover:text-gray-900"
-                        title={isSelected ? t('admin.submissions.unselect') : t('admin.submissions.select')}
-                      >
-                        {isSelected ? <CheckSquare size={20} /> : <Square size={20} />}
-                      </button>
-                    )}
-
-                    <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-500">
-                      <Mail size={20} />
-                    </div>
-
-                    <div>
-                      <h3 className="text-lg font-bold text-gray-900">
-                        {sub.subject || t('admin.submissions.no_subject')}
-                      </h3>
-                      <p className="text-sm text-gray-500">
-                        {t('admin.submissions.from')} <span className="font-medium text-gray-700">{sub.name}</span> ({sub.email})
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 flex-wrap justify-end">
-                    <button
-                      onClick={() => handleStatusUpdate(sub._id, 'read')}
-                      disabled={!canManage}
-                      className={`p-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                        sub.status === 'read'
-                          ? 'bg-green-100 text-green-600'
-                          : 'bg-gray-50 text-gray-400 hover:bg-gray-100'
-                      }`}
-                      title={!canManage ? t('admin.common.permission_denied') : t('admin.submissions.mark_read')}
-                    >
-                      <CheckCircle size={18} />
-                    </button>
-
-                    <button
-                      onClick={() => handleStatusUpdate(sub._id, 'archived')}
-                      disabled={!canManage}
-                      className={`p-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                        sub.status === 'archived'
-                          ? 'bg-orange-100 text-orange-600'
-                          : 'bg-gray-50 text-gray-400 hover:bg-gray-100'
-                      }`}
-                      title={!canManage ? t('admin.common.permission_denied') : t('admin.submissions.archive')}
-                    >
-                      <Archive size={18} />
-                    </button>
-
-                    <button
-                      onClick={() => handleDeleteOne(sub._id)}
-                      disabled={!canManage}
-                      className="p-2 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      title={!canManage ? t('admin.common.permission_denied') : t('admin.common.delete')}
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap">
-                    {sub.message}
-                  </p>
-                </div>
-
-                <div className="mt-4 text-[10px] text-gray-400 uppercase tracking-wider font-semibold">
-                  {t('admin.submissions.received_on', { date: new Date(sub.createdAt).toLocaleString(lang) })}
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-    </div>
-  );
+export default function ContactSubmissions(){
+  const {t,lang}=useTranslation();const {can}=usePermissions();const manage=can(PERMISSIONS.SUBMISSIONS.MANAGE);
+  const [params,setParams]=useSearchParams();const search=params.get('search')||'';const status=params.get('status')||'';const page=Math.max(1,parseInt(params.get('page'),10)||1);const selected=params.get('message')||'';
+  const debounced=useDebouncedValue(search.trim());const [revision,setRevision]=useState(0);const [selection,setSelection]=useState([]);const [pendingDelete,setPendingDelete]=useState(null);const [busy,setBusy]=useState(false);const [failure,setFailure]=useState('');const lock=useRef(false);
+  const update=(key,value)=>setParams(current=>{const next=new URLSearchParams(current);if(['search','status'].includes(key)){next.delete('page');next.delete('message');}value?next.set(key,value):next.delete(key);return next;},{replace:key==='search'});
+  const report=useReport(signal=>contentAPI.get('/contact/submissions',{params:{paged:true,page,limit:20,search:debounced,status},signal}).then(result=>result.data.data),JSON.stringify([page,debounced,status,revision]));
+  const rows=report.data?.rows||[];const all=rows.length>0&&rows.every(row=>selection.includes(row._id));
+  const date=value=>new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
+  const statusName=value=>t(value==='pending'?'enhance.new':value==='read'?'enhance.read':'enhance.archived');
+  async function mutate(id,nextStatus){
+    if(lock.current||!manage)return;lock.current=true;setBusy(true);setFailure('');
+    try{await contentAPI.put(`/contact/submissions/${id}`,{status:nextStatus});setRevision(value=>value+1);}
+    catch{setFailure(t('enhance.actionFailed'));}finally{lock.current=false;setBusy(false);}
+  }
+  async function remove(){
+    if(lock.current||!manage||!pendingDelete?.length)return;lock.current=true;setBusy(true);setFailure('');const ids=[...pendingDelete];
+    try{if(ids.length===1)await contentAPI.delete(`/contact/submissions/${ids[0]}`);else await contentAPI.delete('/contact/submissions',{data:{ids}});setSelection(current=>current.filter(id=>!ids.includes(id)));if(ids.includes(selected))update('message','');setPendingDelete(null);setRevision(value=>value+1);}
+    catch{setFailure(t('enhance.actionFailed'));}finally{lock.current=false;setBusy(false);}
+  }
+  return <section className="space-y-5"><PageHeader title={t('enhance.inbox')} badge={report.data&&t('enhance.results',{count:report.data.total})}/>
+    <div className={`sw-filter-bar ${selected?'sw-inbox-reading':''}`}><label className="min-w-[min(100%,240px)] flex-1"><span className="mb-1 block text-xs font-medium">{t('admin.common.search')}</span><span className="relative block"><Search size={16} className="absolute start-3 top-3.5 text-slate-500" aria-hidden="true"/><input type="search" value={search} onChange={event=>update('search',event.target.value)} className="sw-input ps-9"/></span></label><label><span className="mb-1 block text-xs font-medium">{t('admin.common.status')}</span><select className="sw-input" value={status} onChange={event=>update('status',event.target.value)}><option value="">{t('admin.common.all_statuses')}</option>{['pending','read','archived'].map(value=><option key={value} value={value}>{statusName(value)}</option>)}</select></label></div>
+    {failure&&<p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{failure}</p>}
+    {manage&&selection.length>0&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3"><span>{t('enhance.selected',{count:selection.length})}</span><button type="button" disabled={busy} className="sw-button sw-button-secondary text-rose-700" onClick={()=>setPendingDelete([...selection])}>{t('admin.common.delete')}</button></div>}
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,1fr)]"><div className={`min-w-0 rounded-xl border border-slate-200 bg-white ${selected?'hidden xl:block':''}`}>
+      {manage&&rows.length>0&&<label className="flex min-h-12 items-center gap-3 border-b border-slate-200 px-4 text-xs font-medium"><input type="checkbox" checked={all} onChange={event=>setSelection(current=>event.target.checked?[...new Set([...current,...rows.map(row=>row._id)])].slice(0,100):current.filter(id=>!rows.some(row=>row._id===id)))}/>{t('admin.submissions.select_all')}</label>}
+      {report.error?<ErrorState retry={report.retry}/>:report.loading||search.trim()!==debounced?<div className="p-4"><LoadingState/></div>:rows.length?<ul>{rows.map(row=><li key={row._id} className={`flex items-start gap-3 border-b border-slate-100 px-4 py-4 ${row._id===selected?'bg-blue-50':'hover:bg-slate-50'}`}>{manage&&<input type="checkbox" aria-label={row.subject||row.name} checked={selection.includes(row._id)} onChange={event=>setSelection(current=>event.target.checked?[...new Set([...current,row._id])].slice(0,100):current.filter(id=>id!==row._id))} className="mt-1 size-4 shrink-0"/>}<button type="button" aria-current={selected===row._id?'true':undefined} onClick={()=>update('message',row._id)} className="min-w-0 flex-1 text-start"><span className="flex flex-wrap items-center justify-between gap-2"><span className={row.status==='pending'?'font-semibold text-slate-950':'text-slate-700'}>{row.name}</span><span className={`rounded-full px-2 py-0.5 text-xs ${row.status==='pending'?'bg-blue-50 font-semibold text-blue-800':'bg-slate-100 text-slate-600'}`}>{statusName(row.status)}</span></span><span className={`mt-1 block truncate text-sm ${row.status==='pending'?'font-semibold':'font-medium'}`}>{row.subject||t('enhance.message')}</span><span className="mt-1 block truncate text-xs text-slate-600">{row.preview}</span><time className="mt-2 block text-xs text-slate-500" dateTime={row.createdAt}>{date(row.createdAt)}</time></button></li>)}</ul>:<p className="p-8 text-center text-sm text-slate-600">{t('enhance.noMessages')}</p>}
+      <nav className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 p-4 text-sm" aria-label={t('commerce.page')}><span>{t('admin.common.page_of',{page,total:Math.max(1,Math.ceil((report.data?.total||0)/20))})}</span><div className="flex gap-2"><button className="sw-button sw-button-secondary" disabled={page<=1} onClick={()=>update('page',String(page-1))}>{t('admin.common.previous')}</button><button className="sw-button sw-button-secondary" disabled={page*20>=(report.data?.total||0)} onClick={()=>update('page',String(page+1))}>{t('admin.common.next')}</button></div></nav>
+    </div>{selected?<SubmissionReader key={selected} id={selected} revision={revision} manage={manage} busy={busy} onBack={()=>update('message','')} onStatus={value=>mutate(selected,value)} onDelete={()=>setPendingDelete([selected])}/>:<p className="sw-surface hidden text-sm text-slate-600 xl:block">{t('enhance.chooseMessage')}</p>}</div>
+    {pendingDelete&&<AdminDialog label={t('admin.common.delete')} onClose={()=>!busy&&setPendingDelete(null)} className="m-auto w-[min(92vw,440px)] p-6"><h2 className="text-lg font-semibold">{t('admin.common.delete')}</h2><p className="mt-3 text-sm text-slate-700">{t('enhance.deleteConfirm',{count:pendingDelete.length})}</p><div className="mt-6 flex justify-end gap-2"><button className="sw-button sw-button-secondary" disabled={busy} onClick={()=>setPendingDelete(null)}>{t('admin.common.cancel')}</button><button className="sw-button sw-button-primary" disabled={busy} onClick={remove}>{t('admin.common.delete')}</button></div></AdminDialog>}
+  </section>;
 }
-
-export default ContactSubmissions;
+function SubmissionReader({id,revision,manage,busy,onBack,onStatus,onDelete}){
+  const {t,lang}=useTranslation();const report=useReport(signal=>contentAPI.get(`/contact/submissions/${encodeURIComponent(id)}`,{signal}).then(result=>result.data.data),`${id}:${revision}`);const row=report.data;
+  const canEmail=row?.email&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(row.email);
+  return <aside className="sw-surface min-w-0"><button type="button" onClick={onBack} className="sw-text-link mb-4">{t('design.back',{page:t('enhance.inbox')})}</button>{report.loading?<LoadingState/>:report.error?<ErrorState retry={report.retry}/>:row&&<><h2 className="break-words text-xl font-semibold">{row.subject||t('enhance.message')}</h2><dl className="mt-5 grid gap-3 text-sm"><div><dt className="text-xs text-slate-500">{t('enhance.sender')}</dt><dd className="font-medium">{row.name}</dd></div><div><dt className="text-xs text-slate-500">{t('admin.common.email')}</dt><dd className="break-all">{row.email}</dd></div><div><dt className="text-xs text-slate-500">{t('enhance.received')}</dt><dd>{new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short'}).format(new Date(row.createdAt))}</dd></div><div><dt className="text-xs text-slate-500">{t('admin.common.status')}</dt><dd>{t(row.status==='pending'?'enhance.new':row.status==='read'?'enhance.read':'enhance.archived')}</dd></div></dl><p className="my-6 whitespace-pre-wrap break-words border-y border-slate-200 py-6 text-sm leading-7">{row.message}</p><div className="flex flex-wrap gap-2">{manage&&<><button className="sw-button sw-button-secondary" disabled={busy||row.status==='read'} onClick={()=>onStatus('read')}>{t('enhance.markRead')}</button><button className="sw-button sw-button-secondary" disabled={busy||row.status==='archived'} onClick={()=>onStatus('archived')}>{t('enhance.archive')}</button><button className="sw-button sw-button-secondary text-rose-700" disabled={busy} onClick={onDelete}>{t('admin.common.delete')}</button></>}{canEmail&&<a href={`mailto:${encodeURIComponent(row.email)}?subject=${encodeURIComponent(row.subject?`Re: ${row.subject}`:'')}`} className="sw-button sw-button-secondary"><Mail size={16} aria-hidden="true"/>{t('enhance.emailSender')}</a>}</div></>}</aside>;
+}

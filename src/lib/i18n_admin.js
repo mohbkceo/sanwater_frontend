@@ -4,6 +4,7 @@ import { newsEditorTranslations } from "./i18n_news_editor.js";
 const en = {
   shell: {
     language: "Language",
+    dashboard: "Dashboard",
     open_navigation: "Open navigation",
     close_navigation: "Close navigation",
     search_placeholder: "Search products, quotations, users...",
@@ -12,6 +13,7 @@ const en = {
     logout: "Log out",
     logging_out: "Logging out...",
     system_operational: "System operational",
+    back_to_administration: "Back to administration",
   },
   nav: {
     overview: "Overview",
@@ -26,6 +28,7 @@ const en = {
     submissions: "Submissions",
     system: "System",
     activity_logs: "Activity logs",
+    applications: "Applications",
     content: "Content",
     profile: "Profile",
     settings: "Settings",
@@ -189,11 +192,22 @@ const en = {
     failed_update: "Could not update status.",
     updated: "Quotation status updated.",
   },
+  b2b: {
+    title: "B2B · Quotations", load_more: "Load more records", more_filters: "More filters",
+    record_count: "{{count}} records",
+    view_all: "All",
+    search_placeholder: "Search by name, phone, email, company, product...",
+    client: "Client",
+    type: "Type",
+    failed_to_load_records: "Failed to load B2B records.",
+    no_records_found: "No records found",
+  },
 };
 
 const fr = {
   shell: {
     language: "Langue",
+    dashboard: "Tableau de bord",
     open_navigation: "Ouvrir la navigation",
     close_navigation: "Fermer la navigation",
     search_placeholder: "Rechercher des produits, devis, utilisateurs...",
@@ -202,11 +216,12 @@ const fr = {
     logout: "Déconnexion",
     logging_out: "Déconnexion...",
     system_operational: "Système opérationnel",
+    back_to_administration: "Retour à l’administration",
   },
   nav: {
     overview: "Aperçu", analytics: "Analyses", catalog: "Catalogue", products: "Produits", families: "Familles",
     operations: "Opérations", quotations: "Devis", leads: "Prospects", hiring: "Recrutement", submissions: "Soumissions",
-    system: "Système", activity_logs: "Journal d’activité", content: "Contenu", profile: "Profil", settings: "Paramètres",
+    system: "Système", activity_logs: "Journal d’activité", applications: "Candidatures", content: "Contenu", profile: "Profil", settings: "Paramètres",
   },
   common: {
     all: "Tous", all_statuses: "Tous les statuts", all_admins: "Tous les administrateurs", all_actions: "Toutes les actions", all_resources: "Toutes les ressources",
@@ -230,14 +245,18 @@ const fr = {
   quotations: {
     dashboard: "Tableau de bord administrateur", title: "Demandes de devis", description: "Examinez les demandes de devis B2B/B2C et faites-les progresser dans le pipeline.", total_requests: "{{count}} demandes au total", total: "Demandes totales", submitted: "Nouvelles / soumises", under_review: "En cours d’examen", approved: "Approuvées", search_placeholder: "Rechercher par nom, téléphone, e-mail, entreprise, produit...", shown: "{{count}} affichées", requester: "Demandeur", items: "Articles", no_requests: "Aucune demande de devis trouvée", try_another_search: "Essayez un autre terme de recherche ou effacez les filtres.", details: "Détails du devis", details_description: "Sélectionnez une demande pour voir les articles, les coordonnées du demandeur et mettre à jour son statut.", item_count: "{{count}} article(s)", company: "Entreprise", customer_type: "Type de client", mark_under_review: "Mettre en examen", mark_quoted: "Marquer comme devis envoyé", approve: "Approuver", reject: "Refuser", close_request: "Clore la demande", failed_load: "Impossible de charger les devis.", failed_update: "Impossible de mettre à jour le statut.", updated: "Statut du devis mis à jour.",
   },
+  b2b: {
+    title: "B2B · Devis", load_more: "Afficher plus de dossiers", more_filters: "Plus de filtres", record_count: "{{count}} enregistrements", view_all: "Tous", search_placeholder: "Rechercher par nom, téléphone, e-mail, entreprise, produit...", client: "Client", type: "Type", failed_to_load_records: "Impossible de charger les enregistrements B2B.", no_records_found: "Aucun enregistrement trouvé",
+  },
 };
 
 const ar = {
   shell: {
-    language: "اللغة", open_navigation: "فتح التنقل", close_navigation: "إغلاق التنقل", search_placeholder: "البحث عن المنتجات وعروض الأسعار والمستخدمين...", admin: "المسؤول", administration: "الإدارة", logout: "تسجيل الخروج", logging_out: "جارٍ تسجيل الخروج...", system_operational: "النظام يعمل بشكل طبيعي",
+    dashboard: "لوحة التحكم",
+    language: "اللغة", open_navigation: "فتح التنقل", close_navigation: "إغلاق التنقل", search_placeholder: "البحث عن المنتجات وعروض الأسعار والمستخدمين...", admin: "المسؤول", administration: "الإدارة", logout: "تسجيل الخروج", logging_out: "جارٍ تسجيل الخروج...", system_operational: "النظام يعمل بشكل طبيعي", back_to_administration: "العودة إلى الإدارة",
   },
   nav: {
-    overview: "نظرة عامة", analytics: "التحليلات", catalog: "الكتالوج", products: "المنتجات", families: "العائلات", operations: "العمليات", quotations: "عروض الأسعار", leads: "العملاء المحتملون", hiring: "التوظيف", submissions: "الطلبات", system: "النظام", activity_logs: "سجل النشاط", content: "المحتوى", profile: "الملف الشخصي", settings: "الإعدادات",
+    overview: "نظرة عامة", analytics: "التحليلات", catalog: "الكتالوج", products: "المنتجات", families: "العائلات", operations: "العمليات", quotations: "عروض الأسعار", leads: "العملاء المحتملون", hiring: "التوظيف", submissions: "الطلبات", system: "النظام", activity_logs: "سجل النشاط", applications: "طلبات التوظيف", content: "المحتوى", profile: "الملف الشخصي", settings: "الإعدادات",
   },
   common: {
     all: "الكل", all_statuses: "كل الحالات", all_admins: "كل المسؤولين", all_actions: "كل الإجراءات", all_resources: "كل الموارد", search: "بحث", refresh: "تحديث", save: "حفظ", saving: "جارٍ الحفظ...", cancel: "إلغاء", close: "إغلاق", create: "إنشاء", edit: "تعديل", delete: "حذف", view: "عرض", previous: "السابق", next: "التالي", loading: "جارٍ التحميل...", no_results: "لم يتم العثور على نتائج.", actions: "الإجراءات", status: "الحالة", name: "الاسم", email: "البريد الإلكتروني", phone: "الهاتف", address: "العنوان", notes: "ملاحظات", title: "العنوان", description: "الوصف", date: "التاريخ", updated: "تم التحديث", unknown: "غير معروف", permission_denied: "ليس لديك الصلاحية.",
@@ -259,6 +278,9 @@ const ar = {
   },
   quotations: {
     dashboard: "لوحة تحكم المسؤول", title: "طلبات عروض الأسعار", description: "راجع طلبات عروض الأسعار B2B/B2C وانقلها عبر مراحل المعالجة.", total_requests: "{{count}} طلباً إجمالاً", total: "إجمالي الطلبات", submitted: "جديد / مُرسل", under_review: "قيد المراجعة", approved: "تمت الموافقة", search_placeholder: "البحث بالاسم أو الهاتف أو البريد أو الشركة أو المنتج...", shown: "{{count}} معروض", requester: "مقدم الطلب", items: "العناصر", no_requests: "لم يتم العثور على طلبات عروض أسعار", try_another_search: "جرّب مصطلح بحث آخر أو امسح الفلاتر.", details: "تفاصيل عرض السعر", details_description: "اختر طلباً لعرض قائمة العناصر وبيانات الاتصال وتحديث حالته.", item_count: "{{count}} عنصر", company: "الشركة", customer_type: "نوع العميل", mark_under_review: "وضع قيد المراجعة", mark_quoted: "وضع كعرض سعر", approve: "موافقة", reject: "رفض", close_request: "إغلاق الطلب", failed_load: "تعذر تحميل عروض الأسعار.", failed_update: "تعذر تحديث الحالة.", updated: "تم تحديث حالة عرض السعر.",
+  },
+  b2b: {
+    title: "B2B · عروض الأسعار", load_more: "عرض سجلات إضافية", more_filters: "المزيد من الفلاتر", record_count: "{{count}} سجل", view_all: "الكل", search_placeholder: "البحث بالاسم أو الهاتف أو البريد أو الشركة أو المنتج...", client: "العميل", type: "النوع", failed_to_load_records: "تعذر تحميل سجلات B2B.", no_records_found: "لم يتم العثور على سجلات",
   },
 };
 

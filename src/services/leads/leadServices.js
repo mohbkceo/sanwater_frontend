@@ -1,7 +1,7 @@
 import { leadAPI } from "../baseAPIs";
 
 export const submitLead = async (data) => (await leadAPI.post("/", data)).data;
-export const getLeads = async (params = {}) => (await leadAPI.get("/", { params })).data;
+export const getLeads = async (params = {}, config = {}) => (await leadAPI.get("/", { ...config, params })).data;
 export const getLeadOptions = async () => (await leadAPI.get("/options")).data;
 export const getLead = async (id) => (await leadAPI.get(`/${id}`)).data;
 export const updateLead = async (id, data) => (await leadAPI.patch(`/${id}`, data)).data;
