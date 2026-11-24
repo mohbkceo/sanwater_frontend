@@ -13,6 +13,7 @@ import {
 import { SANWATERGROUPROUTES as routes } from "@/configs/routes/routesConfig";
 import useAdminNavigationGuard from "@/hooks/useAdminNavigationGuard";
 import { readiness, validateVariants } from "@/lib/productVariants";
+import { isCommerceEnabled } from "@/lib/landingLinks";
 const drafts = new Map();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const split = (value) =>
@@ -27,7 +28,9 @@ export function initialProduct(product, params = new URLSearchParams()) {
     productId: p.productId || "",
     family: p.family?._id || p.family || "",
     subFamily: p.subFamily?._id || p.subFamily || "",
-    isEcommerce: p.isEcommerce ?? params.get("isEcommerce") === "true",
+    // Effective channel: stored "both" and legacy flags read as E-commerce,
+    // matching the public visibility policy.
+    isEcommerce: product ? isCommerceEnabled(p) : params.get("isEcommerce") === "true",
     isActive: p.isActive ?? false,
     status: p.status || "draft",
     prices: { productPrice: p.prices?.productPrice ?? "" },
@@ -190,6 +193,7 @@ export default function useProductEditor(product) {
           addedAt,
         })),
       relatedProducts: current.relatedProducts.map((p) => p._id || p),
+      salesMode: current.isEcommerce ? "ecommerce" : "catalog",
     };
     try {
       if (current.variantSchemaVersion === 2)
@@ -224,6 +228,10 @@ export default function useProductEditor(product) {
               : !same(current[field], baseline.form[field]),
           ),
         );
+        // The channel is sent only when the admin changes it, so an untouched
+        // stored "both" product keeps its value.
+        delete updates.salesMode;
+        if ("isEcommerce" in updates) updates.salesMode = payload.salesMode;
         if ("family" in updates || "subFamily" in updates) {
           updates.family = payload.family;
           updates.subFamily = payload.subFamily;

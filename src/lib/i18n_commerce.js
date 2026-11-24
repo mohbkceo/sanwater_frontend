@@ -357,3 +357,77 @@ Object.assign(commerceTranslations.en, {
   reportDefinition: 'Cohort by creation date (UTC). Confirmation: confirmed / all orders. Delivery: delivered / (delivered + returned). Revenue: delivered merchandise less refunds, excluding shipping.',
   confirmationHelp: 'Cash on delivery. Our team will confirm your order.',
 });
+
+// Order acquisition captured from campaign-tagged landing links: [fr, ar, en].
+const acquisitionCopy = {
+  acquisition: ["Acquisition", "مصدر الطلب", "Acquisition"],
+  channel: ["Canal", "القناة", "Channel"],
+  campaign: ["Campagne", "الحملة", "Campaign"],
+  acquisitionSource: ["Source de trafic", "مصدر الزيارات", "Traffic source"],
+  medium: ["Type de trafic", "نوع الزيارات", "Traffic type"],
+  adContent: ["Contenu / emplacement", "المحتوى / الموضع", "Content / placement"],
+  keyword: ["Mot-clé", "الكلمة المفتاحية", "Keyword"],
+  campaignId: ["ID de campagne", "معرّف الحملة", "Campaign ID"],
+  landingPage: ["Page d’arrivée", "صفحة الوصول", "Landing page"],
+  attributionModel: ["Attribution", "طريقة الإسناد", "Attribution"],
+  model_session: ["Session de la commande", "جلسة الطلب", "Ordering session"],
+  model_last_non_direct: ["Dernière visite de campagne", "آخر زيارة من حملة", "Last campaign visit"],
+  noAttribution: ["Aucune donnée d’acquisition : visite directe ou suivi indisponible.", "لا توجد بيانات مصدر: زيارة مباشرة أو تتبع غير متاح.", "No acquisition data: a direct visit or tracking was unavailable."],
+  byCampaign: ["Par campagne", "حسب الحملة", "By campaign"],
+  byChannel: ["Par canal", "حسب القناة", "By channel"],
+  untagged: ["Sans campagne", "بدون حملة", "No campaign"],
+  "channel_Paid_Social": ["Réseaux sociaux payants", "تواصل اجتماعي مدفوع", "Paid social"],
+  "channel_Organic_Social": ["Réseaux sociaux organiques", "تواصل اجتماعي مجاني", "Organic social"],
+  "channel_Paid_Search": ["Recherche payante", "بحث مدفوع", "Paid search"],
+  "channel_Organic_Search": ["Recherche organique", "بحث مجاني", "Organic search"],
+  "channel_Messaging": ["Messagerie", "المراسلة", "Messaging"],
+  "channel_Offline": ["Hors ligne / QR", "خارج الإنترنت / QR", "Offline / QR"],
+  "channel_Email": ["E-mail", "البريد الإلكتروني", "Email"],
+  "channel_Creator": ["Influenceurs", "المؤثرون", "Creators"],
+  "channel_Display": ["Display", "إعلانات مصوّرة", "Display"],
+  "channel_Affiliate": ["Affiliation", "تسويق بالعمولة", "Affiliate"],
+  "channel_Referral": ["Sites référents", "مواقع محيلة", "Referral"],
+  "channel_Direct": ["Direct", "مباشر", "Direct"],
+  "channel_Other": ["Autre", "أخرى", "Other"],
+};
+for (const [key, [fr, ar, en]] of Object.entries(acquisitionCopy)) {
+  commerceTranslations.fr[key] = fr;
+  commerceTranslations.ar[key] = ar;
+  commerceTranslations.en[key] = en;
+}
+export const ACQUISITION_CHANNELS = ["Paid Social", "Organic Social", "Paid Search", "Organic Search", "Messaging", "Offline", "Email", "Creator", "Display", "Affiliate", "Referral", "Direct", "Other"];
+export const channelKey = (channel) => `channel_${String(channel).replace(/\s+/g, "_")}`;
+
+// Store settings page: [fr, ar, en].
+const settingsCopy = {
+  permission_settings: ["Gérer les paramètres de la boutique", "إدارة إعدادات المتجر", "Manage store settings"],
+  settingsHelp: ["La commande en ligne et les paiements partiels se règlent ici. Le suivi des expéditions reste manuel.", "يُضبط الطلب عبر الإنترنت والدفعات الجزئية هنا. يبقى تتبع الشحن يدوياً.", "Online checkout and partial payments are managed here. Shipment tracking is manual."],
+  settingsIntro: ["Réglages communs à toute la boutique. Les changements s’appliquent immédiatement à toutes les pages produit.", "إعدادات عامة للمتجر بأكمله. تُطبَّق التغييرات فوراً على جميع صفحات المنتجات.", "Store-wide switches. Changes apply immediately to every product landing page."],
+  checkoutTitle: ["Commande en ligne", "الطلب عبر الإنترنت", "Online checkout"],
+  checkoutHelp: ["Activée, les visiteurs peuvent commander depuis les pages produit. Désactivée, les pages restent visibles mais les commandes sont suspendues.", "عند التفعيل يمكن للزوار الطلب من صفحات المنتجات. عند التعطيل تبقى الصفحات ظاهرة لكن الطلبات تتوقف.", "When on, visitors can order from product landing pages. When off, the pages stay visible but new orders are paused."],
+  partialTitle: ["Paiements partiels", "الدفعات الجزئية", "Partial payments"],
+  partialHelp: ["Permet d’enregistrer un paiement inférieur au solde de la commande. Désactivé, un paiement doit régler tout le solde.", "يسمح بتسجيل دفعة أقل من رصيد الطلب. عند التعطيل يجب أن تسدد الدفعة الرصيد كاملاً.", "Lets staff record a payment smaller than the order balance. When off, a payment must settle the full balance."],
+  transactionsTitle: ["Transactions de la base de données", "معاملات قاعدة البيانات", "Database transactions"],
+  transactionsHelp: ["Fournies par le déploiement MongoDB (replica set) : ce n’est pas un réglage modifiable ici. Les commandes, donc la commande en ligne, en ont besoin.", "توفرها بيئة MongoDB (مجموعة نسخ متماثلة) ولا يمكن تغييرها من هنا. تحتاجها الطلبات وبالتالي الطلب عبر الإنترنت.", "Provided by the MongoDB deployment (a replica set), so it can't be changed here. Orders, and therefore online checkout, need it."],
+  transactionsMissing: ["La commande en ligne ne peut pas être activée tant que la base de données ne prend pas en charge les transactions.", "لا يمكن تفعيل الطلب عبر الإنترنت قبل أن تدعم قاعدة البيانات المعاملات.", "Online checkout can't be turned on until the database supports transactions."],
+  on: ["Activé", "مفعّل", "On"],
+  off: ["Désactivé", "معطّل", "Off"],
+  available: ["Disponible", "متاحة", "Available"],
+  sourceEnvironment: ["Valeur par défaut de la configuration du serveur", "القيمة الافتراضية من إعدادات الخادم", "Default from the server configuration"],
+  changedBy: ["Modifié par", "عدّله", "Changed by"],
+  confirmEnable: ["Activer la commande en ligne ? Les clients pourront passer de vraies commandes depuis les pages produit immédiatement.", "تفعيل الطلب عبر الإنترنت؟ سيتمكن العملاء من تقديم طلبات حقيقية من صفحات المنتجات فوراً.", "Turn on online checkout? Customers will be able to place real orders from landing pages immediately."],
+  confirmDisable: ["Désactiver la commande en ligne ? Les pages produit restent visibles, mais les nouvelles commandes seront refusées jusqu’à la réactivation.", "تعطيل الطلب عبر الإنترنت؟ تبقى صفحات المنتجات ظاهرة لكن الطلبات الجديدة ستُرفض حتى إعادة التفعيل.", "Turn off online checkout? Landing pages stay visible, but new orders will be refused until you turn it back on."],
+  confirmOn: ["Activer la commande", "تفعيل الطلب", "Turn on checkout"],
+  confirmOff: ["Désactiver la commande", "تعطيل الطلب", "Turn off checkout"],
+  keepCurrent: ["Annuler", "إلغاء", "Cancel"],
+  settingSaved: ["Réglage enregistré.", "تم حفظ الإعداد.", "Setting saved."],
+  staleSettings: ["Ces réglages ont été modifiés ailleurs. Les valeurs actuelles sont affichées : réessayez.", "عُدّلت هذه الإعدادات من مكان آخر. تظهر القيم الحالية الآن، أعد المحاولة.", "These settings were changed elsewhere. The current values are shown; try again."],
+  settingsPermissionDenied: ["Vous n’avez pas l’autorisation de modifier les paramètres de la boutique.", "ليست لديك صلاحية تعديل إعدادات المتجر.", "You don't have permission to change store settings."],
+  settingsFailed: ["Le réglage n’a pas pu être enregistré. Vérifiez la connexion et réessayez.", "تعذر حفظ الإعداد. تحقق من الاتصال وأعد المحاولة.", "The setting couldn't be saved. Check your connection and try again."],
+  noSettingsPermission: ["Vous pouvez consulter ces réglages. Pour les modifier, il faut l’autorisation « Gérer les paramètres de la boutique ».", "يمكنك عرض هذه الإعدادات. يتطلب تعديلها صلاحية «إدارة إعدادات المتجر».", "You can view these settings. Changing them requires the “Manage store settings” permission."],
+};
+for (const [key, [fr, ar, en]] of Object.entries(settingsCopy)) {
+  commerceTranslations.fr[key] = fr;
+  commerceTranslations.ar[key] = ar;
+  commerceTranslations.en[key] = en;
+}

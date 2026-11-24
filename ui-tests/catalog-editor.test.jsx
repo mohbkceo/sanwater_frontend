@@ -94,6 +94,35 @@ describe("structured catalog editor", () => {
       }),
     );
   });
+  it("reads stored 'both' as E-commerce and sends an explicit sales channel only when it changes", async () => {
+    const product = {
+      serialNumber: "channel-test",
+      name: "Mixer",
+      productId: "M3",
+      prices: { productPrice: 10 },
+      status: "draft",
+      isActive: false,
+      isEcommerce: false,
+      salesMode: "both",
+      variantSchemaVersion: 2,
+      variantOptions: [],
+      variantsV2: [],
+      catalogRevision: 4,
+    };
+    const { container } = wrap(<ProductForm product={product} />);
+    const toggle = screen.getByRole("checkbox", { name: "salesChannel" });
+    expect(toggle.checked).toBe(true);
+    expect(screen.getByText("salesChannelHint")).toBeTruthy();
+    fireEvent.change(container.querySelector("[name=name]"), { target: { value: "Mixer 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "save_changes" }));
+    await waitFor(() => expect(mocks.updateProduct).toHaveBeenCalledTimes(1));
+    expect(mocks.updateProduct.mock.calls[0][1]).toEqual({ name: "Mixer 2", catalogRevision: 4 });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "salesChannel" }));
+    fireEvent.click(screen.getByRole("button", { name: "save_changes" }));
+    await waitFor(() => expect(mocks.updateProduct).toHaveBeenCalledTimes(2));
+    expect(mocks.updateProduct.mock.calls[1][1]).toMatchObject({ isEcommerce: false, salesMode: "catalog" });
+  });
   it("shows readiness and validation errors without dropping edits", async () => {
     const { container } = wrap(<ProductForm />);
     fireEvent.change(container.querySelector("[name=name]"), {

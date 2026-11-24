@@ -156,6 +156,7 @@ describe("catalog management", () => {
     const visible = {
       ...product,
       isActive: true,
+      isEcommerce: false,
       family: { isActive: true },
       subFamily: { isActive: true },
       slug: "stable-mixer",
@@ -173,6 +174,13 @@ describe("catalog management", () => {
       ).pathname,
     ).toBe("/products/landing_product/serial-one");
     expect(productPublicLink({ ...visible, isActive: false })).toBeNull();
+    // E-commerce products never get a catalog URL; without a published
+    // landing page they have no public URL at all.
+    expect(productPublicLink({ ...visible, isEcommerce: true })).toBeNull();
+    expect(productPublicLink({ ...visible, salesMode: "both", commerce: { published: false } })).toBeNull();
+    expect(
+      new URL(productPublicLink({ ...visible, salesMode: "both", commerce: { published: true } })).pathname,
+    ).toBe("/products/landing_product/serial-one");
     expect(
       productPublicLink({ ...visible, family: { isActive: false } }),
     ).toBeNull();

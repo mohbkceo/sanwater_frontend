@@ -42,11 +42,14 @@ export default function ProductPublishing({ form, gallery, onChange }) {
           onChange={(e) => onChange({ isActive: e.target.checked })}
           label={t("admin.products.active_product")}
         />
-        <Check
-          checked={form.isEcommerce}
-          onChange={(e) => onChange({ isEcommerce: e.target.checked })}
-          label={t("commerce.ecommerceOnly")}
-        />
+        <div>
+          <Check
+            checked={form.isEcommerce}
+            onChange={(e) => onChange({ isEcommerce: e.target.checked })}
+            label={c("salesChannel")}
+          />
+          <p className="mt-1 text-xs text-slate-600">{c("salesChannelHint")}</p>
+        </div>
       </div>
       <div>
         <h3 className="text-sm font-semibold">{c("readiness")}</h3>

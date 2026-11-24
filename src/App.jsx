@@ -1,6 +1,6 @@
 import React from 'react'
 import './App.css'
-import { Routes, Route} from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import Main from './routes/main'
 import HiringPage from './routes/HiringPage'
 import JobApplicationPage from './routes/JobApplicationPage'
@@ -13,7 +13,6 @@ import NewsListingPage from './routes/news/NewsListingPage'
 import NewsArticlePage from './routes/news/NewsArticlePage'
 import {useAnalytics} from './hooks/useAnalytics'
 import LandingProduct from './routes/extra_routes/LandingProduct'
-import Storefront from './routes/extra_routes/Storefront'
 
 const SanWaterGroupMain = React.lazy(() => import("./routes/sanwatergroup/main"));
 
@@ -24,7 +23,9 @@ function App() {
   return (
       <Routes>
          <Route path="/" element={<Main />} />
-         <Route path="/shop" element={<Storefront />} />
+         {/* E-commerce products have no public listing; each is reachable only
+             through its landing page. Old /shop links land on the catalog. */}
+         <Route path="/shop" element={<Navigate to={PRODUCTS} replace />} />
          <Route path="/hiring" element={<HiringPage />} />
          <Route path="/hiring/:id/apply" element={<JobApplicationPage />} />
          <Route path={ABOUT} element={<About />}/>

@@ -17,8 +17,9 @@ export default function ProductBulkActions({ products, families, onDone }) {
     const changes = {
       activate: { isActive: true },
       deactivate: { isActive: false },
-      enableCommerce: { isEcommerce: true },
-      disableCommerce: { isEcommerce: false },
+      // Explicit sales channel: "both" is never produced by these actions.
+      enableCommerce: { isEcommerce: true, salesMode: "ecommerce" },
+      disableCommerce: { isEcommerce: false, salesMode: "catalog" },
       archive: { status: "archived", isActive: false },
       assignFamily: { subFamily },
     }[operation];

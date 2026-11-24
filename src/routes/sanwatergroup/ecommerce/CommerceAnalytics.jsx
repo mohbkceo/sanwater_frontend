@@ -7,6 +7,7 @@ import { SANWATERGROUPROUTES } from '@/configs/routes/routesConfig';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PERMISSIONS } from '@/configs/permissions';
 import ProductEngagementReport from '@/components/products/admin/ProductEngagementReport';
+import { channelKey } from "@/lib/i18n_commerce";
 
 const primaryMetrics = ["netRealizedRevenue", "totalOrders", "deliveredOrders", "confirmationRate"];
 const otherMetrics = [
@@ -63,6 +64,9 @@ export default function CommerceAnalytics() {
   const products = report.data?.byProduct || [];
   const sources = report.data?.bySource || [];
   const locations = report.data?.byWilaya || [];
+  const campaigns = report.data?.byCampaign || [];
+  const channels = report.data?.byChannel || [];
+  const unknown = (row, label) => (row.name === "unknown" ? t("untagged") : label);
   const revenue = [t("revenue"), (row) => money.format(row.revenue)];
   const orders = [t("orders"), (row) => number.format(row.orders)];
 
@@ -100,6 +104,10 @@ export default function CommerceAnalytics() {
               orders, revenue,
             ]} />
             <ReportTable title={t("byWilaya")} rows={locations} empty={t("empty")} columns={[[t("wilaya"), (row) => row.name], orders, revenue]} />
+          </div>
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            <ReportTable title={t("byCampaign")} rows={campaigns} empty={t("empty")} columns={[[t("campaign"), (row) => unknown(row, <bdi dir="ltr">{row.name}</bdi>)], orders, revenue]} />
+            <ReportTable title={t("byChannel")} rows={channels} empty={t("empty")} columns={[[t("channel"), (row) => unknown(row, t(channelKey(row.name)))], orders, revenue]} />
           </div>
           <details className="rounded-lg border border-slate-200 bg-white">
             <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">{t("reportDetails")}</summary>

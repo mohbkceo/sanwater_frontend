@@ -229,8 +229,8 @@ export default function ProductsPage() {
           <span className="mb-1 block">{tx("Catalog scope")}</span>
           <select className={control} value={scope} onChange={(event) => filter({ isEcommerce: event.target.value })}>
             <option value="">{tx("All products")}</option>
-            <option value="true">{t("commerce.ecommerceOnly")}</option>
-            <option value="false">{t("commerce.catalogIncluded")}</option>
+            <option value="true">{t("catalog.scopeEcommerce")}</option>
+            <option value="false">{t("catalog.scopeCatalog")}</option>
           </select>
         </label>
         {hasFilters && <button type="button" className={action} onClick={() => setParams({})}>{tx("Clear filters")}</button>}

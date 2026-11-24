@@ -80,6 +80,9 @@ allAPIs.forEach(api => api.interceptors.response.use(res => {
             }
         }
 
+        // Guest pages display API errors inline, including the exact checkout
+        // conflict code. They have no staff session to refresh.
+        if (error.config?.publicStorefront) return Promise.reject(error);
         const retriedResponse = await unauthorizeErrorHandle(api, error, SANWATERGROUPROUTES.auth.login.fullPath)
         if (retriedResponse) return retriedResponse;
         const apiPath = error.config?.baseURL?.substring(import.meta.env.VITE_BACK_END_BASE_URL.length)

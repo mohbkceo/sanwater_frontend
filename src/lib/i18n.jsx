@@ -4,9 +4,12 @@ import { fr } from "./i18n_fr";
 import { ar } from "./i18n_ar";
 import { adminTranslations } from "./i18n_admin";
 import { commerceTranslations } from './i18n_commerce';
+import { landingTranslations } from './i18n_landing';
 import { designTranslations } from './i18n_design';
 import { enhancementTranslations } from './i18n_enhancements';
 import { catalogTranslations } from './i18n_catalog';
+import { checkoutTranslations } from './i18n_checkout';
+import { landingLinkTranslations } from './i18n_landing_links';
 
 const translations = {
   en: {
@@ -260,9 +263,12 @@ const translations = {
   ar: { ...ar, admin: adminTranslations.ar },
 };
 for (const lang of ['fr', 'ar', 'en']) translations[lang].commerce = commerceTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].landing = landingTranslations[lang];
 for (const lang of ['fr', 'ar', 'en']) translations[lang].design = designTranslations[lang];
 for (const lang of ['fr', 'ar', 'en']) translations[lang].enhance = enhancementTranslations[lang];
 for (const lang of ['fr', 'ar', 'en']) translations[lang].catalog = catalogTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].checkout = checkoutTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].landingLinks = landingLinkTranslations[lang];
 
 export const SUPPORTED_LANGUAGES = ["fr", "ar", "en"];
 

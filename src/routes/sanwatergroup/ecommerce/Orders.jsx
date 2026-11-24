@@ -17,6 +17,8 @@ import {
   Summary,
 } from "@/components/ecommerce/shared";
 import OrderForm from "@/components/ecommerce/OrderForm";
+import { ACQUISITION_CHANNELS, channelKey } from "@/lib/i18n_commerce";
+import { normalizeToken } from "@/lib/landingLinks";
 const base = "/sanwater/admins/secure/ecommerce";
 const statuses = [
   "NEW",
@@ -31,6 +33,66 @@ const statuses = [
   "RETURNED",
   "CANCELLED",
 ];
+
+function VariantSnapshot({ item }) {
+  const { t } = useCommerceCopy();
+  const options = Object.entries(item.options || {}).map(([name, value]) => `${name} · ${value}`);
+  const reference = item.sku || item.variantId;
+  return (
+    <>
+      {options.length > 0 && <p>{options.join(" / ")}</p>}
+      {reference && <p className="ec-muted">{t(item.sku ? "sku" : "variant")} <bdi>{reference}</bdi></p>}
+    </>
+  );
+}
+
+// Acquisition snapshot taken from the visitor's analytics session at checkout.
+function AcquisitionSummary({ attribution }) {
+  const { t } = useCommerceCopy();
+  if (!attribution) return null;
+  const parts = [attribution.source, attribution.campaign].filter(Boolean);
+  return parts.length ? <p className="ec-muted"><bdi dir="ltr">{parts.join(" · ")}</bdi></p>
+    : attribution.channel ? <p className="ec-muted">{t(channelKey(attribution.channel))}</p> : null;
+}
+
+function Acquisition({ attribution }) {
+  const { t } = useCommerceCopy();
+  if (!attribution) return <p className="ec-muted">{t("noAttribution")}</p>;
+  const rows = [
+    ["channel", attribution.channel && t(channelKey(attribution.channel))],
+    ["acquisitionSource", attribution.source],
+    ["medium", attribution.medium],
+    ["campaign", attribution.campaign],
+    ["adContent", attribution.content],
+    ["keyword", attribution.term],
+    ["campaignId", attribution.utmId],
+    ["landingPage", attribution.landingPage],
+    ["attributionModel", attribution.model && t(`model_${attribution.model}`)],
+  ].filter(([, value]) => value);
+  return (
+    <dl className="ec-acquisition">
+      {rows.map(([label, value]) => (
+        <div key={label}><dt>{t(label)}</dt><dd><bdi>{value}</bdi></dd></div>
+      ))}
+    </dl>
+  );
+}
+
+function Destination({ delivery, withAddress = false }) {
+  const { t } = useCommerceCopy();
+  if (!delivery) return null;
+  const location = [delivery.wilayaName || delivery.wilayaCode, delivery.communeName || delivery.communeCode].filter(Boolean);
+  return (
+    <>
+      {location.length > 0 && <p>{location.join(" · ")}</p>}
+      {delivery.deliveryType && <p>{t(delivery.deliveryType)}</p>}
+      {withAddress && (delivery.office?.name || delivery.address) && (
+        <p>{[delivery.office?.name, delivery.office?.address || delivery.address].filter(Boolean).join(" · ")}</p>
+      )}
+    </>
+  );
+}
+
 export function Orders() {
   const { t } = useCommerceCopy(),
     { can } = usePermissions(),
@@ -53,7 +115,7 @@ export function Orders() {
     [result, setResult] = useState(""),
     [busy, setBusy] = useState(false);
   const target = bulkStatuses.includes(bulkTarget) ? bulkTarget : bulkStatuses[0];
-  const advancedCount = ["stage", "source", "from", "to", "sort", "assignment"].filter((key) => params.has(key)).length;
+  const advancedCount = ["stage", "source", "channel", "campaign", "acquisitionSource", "from", "to", "sort", "assignment"].filter((key) => params.has(key)).length;
 
   function filter(key, value) {
     const next = new URLSearchParams(params);
@@ -166,6 +228,20 @@ export function Orders() {
             </select>
           </Field>
         ))}
+        <Field label={t("channel")}>
+          <select value={params.get("channel") || ""} onChange={(e) => filter("channel", e.target.value)}>
+            <option value="">{t("all")}</option>
+            {ACQUISITION_CHANNELS.map((channel) => <option key={channel} value={channel}>{t(channelKey(channel))}</option>)}
+          </select>
+        </Field>
+        {/* Typed names are normalized like the link builder ("Summer Promotion" -> summer_promotion). */}
+        {[["campaign", 100], ["acquisitionSource", 60]].map(([key, max]) => (
+          <Field key={key} label={t(key)}>
+            <input key={params.get(key) || ""} defaultValue={params.get(key) || ""} dir="ltr"
+              onBlur={(e) => { const value = normalizeToken(e.target.value, max); if (value !== (params.get(key) || "")) filter(key, value); }}
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+          </Field>
+        ))}
         <Field label={t("from")}>
           <input
             type="date"
@@ -261,24 +337,23 @@ export function Orders() {
                 <td role="cell" className="ec-order-heading">
                   <Link to={`${base}/orders/${o._id}`}>{o.orderNumber}</Link>
                   <p className="ec-muted">
-                    {formatDate(o.createdAt, true)} · {t(o.source)}
+                    <time dateTime={o.createdAt}>{formatDate(o.createdAt)}</time> · {t(o.source)}
                   </p>
+                  <AcquisitionSummary attribution={o.attribution} />
                 </td>
                 <td role="cell" className="ec-order-heading">
                   <span className="ec-order-mobile-label">{t("customer")}</span>
                   {o.customer.name}
                   <p dir="ltr">{o.customer.phone}</p>
+                  <div className="ec-muted"><Destination delivery={o.delivery} /></div>
                 </td>
                 <td role="cell" className="ec-order-heading">
                   <span className="ec-order-mobile-label">{t("products")}</span>
-                  {o.items.map((i, n) => (
-                    <p key={n}>
+                  {o.items.map((i) => (
+                    <div key={`${i.productId}:${i.variantId || i.sku}`}>
                       {i.quantity} × {i.name}
-                      <span className="ec-muted">
-                        {" "}
-                        {Object.values(i.options || {}).join(" / ")}
-                      </span>
-                    </p>
+                      <VariantSnapshot item={i} />
+                    </div>
                   ))}
                 </td>
                 <td role="cell"><span className="ec-order-mobile-label">{t("status")}</span>
@@ -431,6 +506,7 @@ export function OrderDetails() {
         <span className="ec-badge">{t(o.commercialStatus)}</span>
         <span>{t(o.fulfillment.stage)}</span>
         <span>{t(o.source)}</span>
+        <time dateTime={o.createdAt}>{formatDate(o.createdAt)}</time>
         {can("ecommerce.assign") && (
           <button
             disabled={busy}
@@ -453,19 +529,14 @@ export function OrderDetails() {
           <a href={`tel:${o.customer.phone}`} dir="ltr">
             {o.customer.phone}
           </a>
-          <p>
-            {o.delivery.wilayaName} · {o.delivery.communeName}
-          </p>
-          <p>{o.delivery.address || o.delivery.office?.name}</p>
+          <Destination delivery={o.delivery} withAddress />
           <h2 className="ec-section">{t("products")}</h2>
-          {o.items.map((i, n) => (
-            <div key={n} className="ec-panel">
+          {o.items.map((i) => (
+            <div key={`${i.productId}:${i.variantId || i.sku}`} className="ec-panel">
               <b>
                 {i.quantity} × {i.name}
               </b>
-              <p>
-                {Object.values(i.options || {}).join(" / ")} · {i.sku}
-              </p>
+              <VariantSnapshot item={i} />
               <p>
                 {money(i.unitPrice)} · {t("discount")}: {money(i.discount)} ·{" "}
                 {money(i.lineTotal)}
@@ -486,6 +557,8 @@ export function OrderDetails() {
               {t("outstanding")}: {money(o.outstandingBalance)}
             </b>
           </p>
+          <h2 className="ec-section">{t("acquisition")}</h2>
+          <Acquisition attribution={o.attribution} />
           <h2 className="ec-section">{t("shipment")}</h2>
           <p>
             {o.shipment?.agency} · {o.shipment?.trackingNumber}
