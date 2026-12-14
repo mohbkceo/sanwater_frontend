@@ -140,7 +140,12 @@ export default function ProductPage() {
       ...prev,
       [name]: name === "quantity" ? Math.min(1000, Math.max(1, Math.floor(Number(value || 1)))) : value,
       ...(name === "wilayaCode" ? { communeCode: "", officeCode: "", address: "" } : {}),
-      ...(name === "communeCode" ? { officeCode: "", address: "" } : {}),
+      ...(name === "communeCode" ? { officeCode: "", address: "", deliveryType: (() => {
+        const commune = communes.find(item => item.code === value);
+        if (!commune) return "home";
+        if (prev.deliveryType === "stopDesk" && commune.stopDeskAvailable) return "stopDesk";
+        return commune.homeAvailable ? "home" : "stopDesk";
+      })() } : {}),
       ...(name === "deliveryType" ? { officeCode: "", address: "" } : {}),
     }));
     if (["wilayaCode", "communeCode", "deliveryType", "officeCode", "quantity"].includes(name)) { setQuote(null); setShippingError(""); }
@@ -868,7 +873,7 @@ export default function ProductPage() {
                     Commune
                     <select name="communeCode" value={orderForm.communeCode} onChange={handleChange} disabled={!orderForm.wilayaCode} required className="mt-2 h-12 w-full rounded-xl border border-black/[0.09] bg-white/80 px-3 text-[14px] text-zinc-950 disabled:opacity-50">
                       <option value="">Choisir une commune</option>
-                      {communes.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+                      {communes.filter(item => item.homeAvailable || item.stopDeskAvailable).map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
                     </select>
                   </label>
                 </div>

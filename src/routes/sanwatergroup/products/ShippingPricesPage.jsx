@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { SANWATERGROUPROUTES } from '@/configs/routes/routesConfig';
 import { useIntelligenceCopy } from '@/lib/intelligenceCopy';
 import { exportShippingCsv, importShippingCsv } from '@/services/shipping/shippingCsv';
-import { getAdminShipping, saveBulkShipping, saveWilaya } from '@/services/shipping/shippingServices';
+import { getAdminShipping, saveBulkShipping, saveWilaya, previewNoestShipping } from '@/services/shipping/shippingServices';
 
 const emptyWilaya = (code, name) => ({ code, name, homePrice: null, stopDeskPrice: null, homeEnabled: true, stopDeskEnabled: true, communes: [] });
 const emptyCommune = (code, name) => ({ code, name, homePrice: null, stopDeskPrice: null, homeEnabled: true, stopDeskEnabled: true, offices: [] });
@@ -32,13 +32,14 @@ export default function ShippingPricesPage() {
   const [newCommune, setNewCommune] = useState({ code: '', name: '' });
   const [newOffice, setNewOffice] = useState({ code: '', name: '', address: '' });
   const [csvPreview, setCsvPreview] = useState(null);
+  const [noestPreview, setNoestPreview] = useState(null);
 
   async function reload() {
     setBusy(true); setError('');
     try {
       const data = await getAdminShipping();
       setWilayas(data.wilayas || []); setRevision(data.revision || 0);
-      setDrafts({}); setCsvPreview(null);
+      setDrafts({}); setCsvPreview(null); setNoestPreview(null);
     } catch (err) { setError(err.response?.data?.message || tx('Could not load shipping tariffs.')); }
     finally { setBusy(false); }
   }
@@ -91,11 +92,34 @@ export default function ShippingPricesPage() {
     } catch (err) { setError(err.response?.data?.message || tx('Could not save shipping tariffs.')); }
     finally { setBusy(false); }
   }
+  async function previewNoest() {
+    setBusy(true); setError(''); setMessage(''); setCsvPreview(null); setNoestPreview(null);
+    try {
+      const data = await previewNoestShipping();
+      setNoestPreview(data);
+    } catch (err) { setError(err.response?.data?.message || tx('Could not synchronize NOEST shipping data.')); }
+    finally { setBusy(false); }
+  }
+  async function applyNoest() {
+    if (!noestPreview || busy) return;
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const data = await saveBulkShipping(noestPreview.revision, noestPreview.wilayas);
+      setWilayas(data.wilayas); setRevision(data.revision); setDrafts({}); setNoestPreview(null);
+      setMessage(tx('NOEST shipping tariffs and coverage synchronized.'));
+    } catch (err) { setError(err.response?.data?.message || tx('Could not save NOEST shipping data.')); }
+    finally { setBusy(false); }
+  }
   async function importFile(file) {
     if (!file) return;
-    setError(''); setMessage(''); setCsvPreview(null);
+    setError(''); setMessage(''); setCsvPreview(null); setNoestPreview(null);
     try {
       const parsed = importShippingCsv(await file.text());
+      // A wilaya-only tariff CSV must not erase existing communes and pickup offices.
+      for (const w of parsed) {
+        const existing = wilayas.find(item => item.code === w.code);
+        if (!w.communes.length && existing?.communes.length) w.communes = existing.communes;
+      }
       await saveBulkShipping(revision, parsed, true);
       setCsvPreview(parsed);
       setMessage(`${parsed.length} ${tx('wilayas validated. Review and apply the import.')}`);
@@ -111,8 +135,8 @@ export default function ShippingPricesPage() {
     } catch (err) { setError(err.response?.data?.message || tx('Could not import CSV.')); }
     finally { setBusy(false); }
   }
-  function exportCsv() {
-    const blob = new Blob(['\uFEFF', exportShippingCsv(wilayas)], { type: 'text/csv;charset=utf-8' });
+  function exportCsv(entries = wilayas) {
+    const blob = new Blob(['\uFEFF', exportShippingCsv(entries)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a'); link.href = url; link.download = 'noest-shipping-tariffs.csv'; link.click();
     URL.revokeObjectURL(url);
@@ -124,8 +148,17 @@ export default function ShippingPricesPage() {
         <Link to={SANWATERGROUPROUTES.products.list.fullPath} className="text-sm text-blue-600">← {tx('Products')}</Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
           <div><h1 className="text-2xl font-semibold text-slate-950">{tx('Edit Shipping Prices')}</h1><p className="mt-1 text-sm text-slate-500">{tx('Configure Noest rates by wilaya, commune, and delivery method. Blank prices are unavailable.')} </p><p className="mt-1 text-xs text-slate-500">{tx('Export CSV for the import template; use one row per commune and pickup office.')}</p></div>
-          <div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={reload} disabled={busy}>{tx('Reload')}</button><button className={buttonClass} onClick={exportCsv} disabled={busy}>{tx('Export CSV')}</button><label className={`${buttonClass} cursor-pointer`}>{tx('Import CSV')}<input type="file" accept=".csv,text/csv" className="sr-only" onChange={event => { importFile(event.target.files?.[0]); event.target.value = ''; }} /></label><button className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50" onClick={saveAll} disabled={busy || !wilayas.length}>{tx('Save all')}</button></div>
+          <div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={reload} disabled={busy}>{tx('Reload')}</button><button className={buttonClass} onClick={() => exportCsv()} disabled={busy}>{tx('Export CSV')}</button><button className={buttonClass} onClick={previewNoest} disabled={busy || Object.keys(drafts).length > 0}>{tx('Preview NOEST sync')}</button><label className={`${buttonClass} cursor-pointer`}>{tx('Import CSV')}<input type="file" accept=".csv,text/csv" className="sr-only" onChange={event => { importFile(event.target.files?.[0]); event.target.value = ''; }} /></label><button className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50" onClick={saveAll} disabled={busy || !wilayas.length}>{tx('Save all')}</button></div>
         </div>
+        {noestPreview && <div className="mt-4 space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+          <p className="font-semibold">{tx('NOEST synchronization preview')}</p>
+          <p>{noestPreview.wilayas.filter(w => w.communes.some(c => c.homeEnabled || c.stopDeskEnabled)).length} {tx('active wilayas')} · {noestPreview.wilayas.reduce((n, w) => n + w.communes.filter(c => c.homeEnabled || c.stopDeskEnabled).length, 0)} {tx('active communes')} · {noestPreview.wilayas.reduce((n, w) => n + w.communes.reduce((m, c) => m + (c.stopDeskEnabled ? c.offices.filter(o => o.enabled).length : 0), 0), 0)} {tx('pickup offices')}</p>
+          <p>{tx('Applying replaces current carrier commune lists, offices and rate overrides. Export the existing CSV first if you need a backup.')}</p>
+          {noestPreview.warnings?.length > 0 && <details><summary>{noestPreview.warnings.length} {tx('unmatched offices excluded')}</summary><ul className="mt-2 max-h-40 overflow-auto">{noestPreview.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
+          <div className="max-h-56 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th className="p-1">{tx('Wilaya')}</th><th className="p-1">{tx('Home price (DA)')}</th><th className="p-1">{tx('Stop Desk price (DA)')}</th><th className="p-1">{tx('Communes')}</th></tr></thead><tbody>{noestPreview.wilayas.map(w => <tr key={w.code} className="border-t border-blue-200"><td className="p-1">{w.code} — {w.name}</td><td className="p-1">{w.homeEnabled ? w.homePrice ?? '—' : '—'}</td><td className="p-1">{w.stopDeskEnabled ? w.stopDeskPrice ?? '—' : '—'}</td><td className="p-1">{w.communes.filter(c => c.homeEnabled || c.stopDeskEnabled).length}</td></tr>)}</tbody></table></div>
+          <div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={() => exportCsv(noestPreview.wilayas)} disabled={busy}>{tx('Download preview CSV')}</button><button className="rounded-xl bg-blue-600 px-4 py-2 font-medium text-white disabled:opacity-50" disabled={busy || revision !== noestPreview.revision || Object.keys(drafts).length > 0} onClick={applyNoest}>{tx('Apply NOEST synchronization')}</button><button className={buttonClass} onClick={() => setNoestPreview(null)} disabled={busy}>{tx('Cancel')}</button></div>
+          {revision !== noestPreview.revision && <p>{tx('Tariffs changed. Reload before saving.')}</p>}
+        </div>}
         {csvPreview && <div className="mt-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{csvPreview.length} {tx('wilayas ready to import.')} <button className="ml-3 font-semibold underline" disabled={busy} onClick={applyImport}>{tx('Apply validated import')}</button><button className="ml-3 underline" onClick={() => setCsvPreview(null)}>{tx('Cancel')}</button></div>}
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {message && <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
