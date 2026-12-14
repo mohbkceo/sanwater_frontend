@@ -9,7 +9,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { commerceRoutes } from '@/configs/routes/routesConfig';
 import { useRemote, message, toLocalDateTime } from '@/components/ecommerce/shared';
 import ActionMenu from '@/components/dashboard/ActionMenu';
-import { refreshNewOrderCount } from '@/components/dashboard/Sidebar';
+import { refreshNewOrderCount } from '@/components/dashboard/navigation';
 import { channelKey } from '@/lib/i18n_commerce';
 import {
   Badge, Banner, Card, ConfirmDialog, DescriptionList, Dialog, Field, Ltr, Page, copyText, displayPhone, useFormat, useOps,
@@ -20,6 +20,8 @@ import {
 import { nextOrder, orderAction } from '@/components/admin/orderApi';
 import { AssignDialog, PaymentBadge, StatusBadge } from './OrdersList';
 
+const WHATSAPP = 'WhatsApp';
+const STAGE_DEFAULT = 'PENDING';
 const AUTO_NEXT_KEY = 'sanwater.orders.autoNext';
 const readAutoNext = () => { try { return localStorage.getItem(AUTO_NEXT_KEY) !== 'false'; } catch { return true; } };
 
@@ -105,9 +107,9 @@ export default function OrderDetails() {
         <ActionMenu label={t('moreActions')} trigger={<>{t('moreActions')}</>}>
           {isNew && can('ecommerce.edit') && ops.includes('edit') && <Link to={`${commerceRoutes.orders}/${o._id}/edit`}><Edit3 aria-hidden="true" />{t('editOrder')}</Link>}
           {secondaryTransitions.map((target) => <button key={target} type="button" disabled={busy} onClick={() => transition(target)}><CircleDot aria-hidden="true" />{t(ACTION_KEY[target])}</button>)}
-          {ops.includes('shipment') && <button type="button" onClick={() => setDialog({ kind: 'shipment' })}><Truck aria-hidden="true" />{t(o.shipment?.trackingNumber ? 'editShipment' : 'actRegisterShipment')}</button>}
+          {ops.includes('shipment') && <button type="button" onClick={() => setDialog({ kind: 'shipment' })}><Truck aria-hidden="true" />{(o.shipment?.trackingNumber ? t('editShipment') : t('actRegisterShipment'))}</button>}
           {ops.includes('payment') && <button type="button" onClick={() => setDialog({ kind: 'payment', paymentKind: 'collected' })}><CreditCard aria-hidden="true" />{t('recordPayment')}</button>}
-          {ops.includes('important') && <button type="button" disabled={busy} onClick={() => act({ action: 'important', important: !o.important }, t('toastSaved'))}><Flag aria-hidden="true" />{t(o.important ? 'unmarkImportant' : 'markImportant')}</button>}
+          {ops.includes('important') && <button type="button" disabled={busy} onClick={() => act({ action: 'important', important: !o.important }, t('toastSaved'))}><Flag aria-hidden="true" />{(o.important ? t('unmarkImportant') : t('markImportant'))}</button>}
           {ops.includes('issue') && <button type="button" onClick={() => setDialog({ kind: 'issue' })}><AlertTriangle aria-hidden="true" />{t('reportIssue')}</button>}
           {ops.includes('restock') && <button type="button" onClick={() => setDialog({ kind: 'restock' })}><RotateCcw aria-hidden="true" />{t('restock')}</button>}
           {exceptions.length > 0 && <div className="sw-menu-sep" />}
@@ -140,7 +142,7 @@ export default function OrderDetails() {
             />
           )}
 
-          <Card title={t('products')} actions={<>{['NEW', 'CONFIRMED', 'PREPARING', 'READY_TO_SHIP', 'RETURNED'].includes(o.commercialStatus) && <Badge tone="neutral" dot={false}>{t(`stage_${o.fulfillment?.stage || 'PENDING'}`)}</Badge>}{o.fulfillment?.requiresProduction && <Badge tone="new"><Factory size={12} aria-hidden="true" />{t('requiresProduction')}</Badge>}</>}>
+          <Card title={t('products')} actions={<>{['NEW', 'CONFIRMED', 'PREPARING', 'READY_TO_SHIP', 'RETURNED'].includes(o.commercialStatus) && <Badge tone="neutral" dot={false}>{t(`stage_${o.fulfillment?.stage || STAGE_DEFAULT}`)}</Badge>}{o.fulfillment?.requiresProduction && <Badge tone="new"><Factory size={12} aria-hidden="true" />{t('requiresProduction')}</Badge>}</>}>
             {(o.items || []).map((item) => (
               <div key={`${item.productId}:${item.variantId || item.sku}`} className="sw-line-item">
                 {item.image ? <img src={item.image} alt="" className="sw-thumb" loading="lazy" /> : <span className="sw-thumb"><Package size={18} aria-hidden="true" /></span>}
@@ -199,7 +201,7 @@ export default function OrderDetails() {
             )}
           </Card>
 
-          <Card title={t('delivery')} actions={ops.includes('shipment') && <button type="button" className="sw-btn sw-btn-plain sw-btn-sm" onClick={() => setDialog({ kind: 'shipment' })}>{t(o.shipment?.trackingNumber ? 'edit' : 'addTracking')}</button>}>
+          <Card title={t('delivery')} actions={ops.includes('shipment') && <button type="button" className="sw-btn sw-btn-plain sw-btn-sm" onClick={() => setDialog({ kind: 'shipment' })}>{(o.shipment?.trackingNumber ? t('edit') : t('addTracking'))}</button>}>
             <DescriptionList items={[
               [t('wilaya'), [o.delivery?.wilayaCode, o.delivery?.wilayaName].filter(Boolean).join(' · ')],
               [t('commune'), o.delivery?.communeName || o.delivery?.communeCode],
@@ -243,8 +245,8 @@ export default function OrderDetails() {
             </Card>
           )}
 
-          {o.attribution && (
-            <Card title={t('acquisition')}>
+          <Card title={t('acquisition')}>
+            {!o.attribution ? <p className="text-[13px] text-[var(--sw-muted)]">{raw('commerce.noAttribution')}</p> : (
               <DescriptionList items={[
                 [t('channel'), o.attribution.channel && raw(`commerce.${channelKey(o.attribution.channel)}`)],
                 [t('filter_acquisitionSource'), o.attribution.source && <Ltr key="s">{o.attribution.source}</Ltr>],
@@ -253,9 +255,10 @@ export default function OrderDetails() {
                 [t('adContent'), o.attribution.content && <Ltr key="a">{o.attribution.content}</Ltr>],
                 [t('keyword'), o.attribution.term && <Ltr key="k">{o.attribution.term}</Ltr>],
                 [t('landingPage'), o.attribution.landingPage && <Ltr key="l" className="break-all">{o.attribution.landingPage}</Ltr>],
+                [t('attributionModel'), o.attribution.model && raw(`commerce.model_${o.attribution.model}`)],
               ]} />
-            </Card>
-          )}
+            )}
+          </Card>
         </div>
       </div>
 
@@ -292,7 +295,7 @@ export default function OrderDetails() {
             const recorded = await act({ action: 'confirmation', outcome: 'REFUSED', note: reason }, null);
             if (recorded && recorded.availableActions?.includes('CANCELLED')) await act({ action: 'transition', target: 'CANCELLED', reason }, t('toastStatus', { status: t(statusKey('CANCELLED')) }), { base: recorded, advance: true });
           }}>
-          <p>{t(o.availableActions?.includes('CANCELLED') ? 'refusedBody' : 'refusedNoCancelBody')}</p>
+          <p>{o.availableActions?.includes('CANCELLED') ? t('refusedBody') : t('refusedNoCancelBody')}</p>
         </ConfirmDialog>
       )}
     </Page>
@@ -313,11 +316,11 @@ function ConfirmationCard({ order, busy, canConfirm, onConfirm, onOutcome, autoN
         <div>
           <p className="sw-sub">{order.customer?.name}</p>
           <a href={`tel:${order.customer?.phone}`} className="sw-phone hover:underline"><Ltr>{phone}</Ltr></a>
-          <p className="sw-sub mt-0.5">{attempts.length ? t('attemptsSummary', { count: attempts.length, outcome: t(OUTCOME_KEY[last.outcome] || 'outNoAnswer'), when: f.relative(last.at) }) : t('noAttempts')}</p>
+          <p className="sw-sub mt-0.5">{attempts.length ? t('attemptsSummary', { count: attempts.length, outcome: t(OUTCOME_KEY[last.outcome] || OUTCOME_KEY.NO_ANSWER), when: f.relative(last.at) }) : t('noAttempts')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a className="sw-btn" href={`tel:${order.customer?.phone}`}><Phone aria-hidden="true" />{t('call')}</a>
-          {whatsapp && <a className="sw-btn" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle aria-hidden="true" />WhatsApp</a>}
+          {whatsapp && <a className="sw-btn" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle aria-hidden="true" />{WHATSAPP}</a>}
           <button type="button" className="sw-btn sw-btn-icon" onClick={() => copyText(phone.replace(/\s/g, ''), t('copied'))} aria-label={t('copyPhone')}><Copy aria-hidden="true" /></button>
         </div>
       </div>
@@ -349,10 +352,10 @@ function Timeline({ order, staffName, canNote, onNote, busy }) {
     switch (event.kind) {
       case 'CREATED': return t('evCreated', { source: raw(`commerce.${d.source || order.source}`) });
       case 'transition': return t('evTransition', { status: t(statusKey(d.after)) });
-      case 'confirmation': return t('evConfirmation', { outcome: t(OUTCOME_KEY[d.outcome] || 'outNoAnswer') });
+      case 'confirmation': return t('evConfirmation', { outcome: t(OUTCOME_KEY[d.outcome] || OUTCOME_KEY.NO_ANSWER) });
       case 'note': return t('evNote');
       case 'assign': return d.assignment ? t('evAssigned', { name: staffName.get(String(d.assignment)) || '—' }) : t('evUnassigned');
-      case 'important': return t(d.important ? 'evImportant' : 'evNotImportant');
+      case 'important': return (d.important ? t('evImportant') : t('evNotImportant'));
       case 'issue': return t('evIssue', { type: d.type || '' });
       case 'resolve': return t('evResolved');
       case 'shipment': return t('evShipment', { agency: d.agency || '' });
@@ -403,7 +406,7 @@ function ShipmentDialog({ order, busy, onClose, onSave, thenShip }) {
   const [ship, setShip] = useState(Boolean(thenShip));
   const canShipNow = order.commercialStatus === 'READY_TO_SHIP';
   return (
-    <Dialog title={t(order.shipment?.trackingNumber ? 'editShipment' : 'actRegisterShipment')} onClose={onClose}
+    <Dialog title={(order.shipment?.trackingNumber ? t('editShipment') : t('actRegisterShipment'))} onClose={onClose}
       footer={<><button type="button" className="sw-btn" onClick={onClose}>{t('cancel')}</button><button type="submit" form="shipment-form" className="sw-btn sw-btn-primary" disabled={busy || !agency.trim() || !trackingNumber.trim()}>{ship && canShipNow ? t('saveAndShip') : t('save')}</button></>}>
       <form id="shipment-form" className="grid gap-3" onSubmit={(e) => { e.preventDefault(); onSave({ agency: agency.trim(), trackingNumber: trackingNumber.trim(), ...(externalState.trim() ? { externalState: externalState.trim() } : {}) }, ship && canShipNow); }}>
         <Field label={t('agency')}><input list="sw-agencies" value={agency} required maxLength={150} autoFocus onChange={(e) => setAgency(e.target.value)} /></Field>
@@ -424,13 +427,13 @@ function PaymentDialog({ order, kind: initialKind, busy, onClose, onSave }) {
   const [amount, setAmount] = useState(String(initialKind === 'refunded' ? Math.max(0, received) : order.outstandingBalance || ''));
   const value = Number(amount);
   return (
-    <ConfirmDialog title={t(kind === 'refunded' ? 'refund' : 'recordPayment')} tone={kind === 'refunded' ? 'critical' : 'primary'} busy={busy}
-      confirmLabel={t(kind === 'refunded' ? 'confirmRefund' : 'recordPayment')} onClose={onClose}
+    <ConfirmDialog title={(kind === 'refunded' ? t('refund') : t('recordPayment'))} tone={kind === 'refunded' ? 'critical' : 'primary'} busy={busy}
+      confirmLabel={(kind === 'refunded' ? t('confirmRefund') : t('recordPayment'))} onClose={onClose}
       onConfirm={() => value > 0 && onSave(value, kind)}>
       <div className="grid gap-3">
         {kind !== 'refunded' && (
           <div className="sw-segmented" role="group" aria-label={t('paymentKind')}>
-            {['collected', 'paid'].map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k === 'collected' ? 'collected' : 'paidOnline')}</button>)}
+            {['collected', 'paid'].map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{(k === 'collected' ? t('collected') : t('paidOnline'))}</button>)}
           </div>
         )}
         <Field label={t('amount')} help={kind === 'refunded' ? t('refundHelp', { amount: f.money(received) }) : t('outstandingHelp', { amount: f.money(order.outstandingBalance) })}>

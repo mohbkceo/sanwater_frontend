@@ -11,7 +11,8 @@ import ProductEngagementReport from '@/components/products/admin/ProductEngageme
 import { channelKey } from '@/lib/i18n_commerce';
 import { Banner, Card, EmptyState, IndexTabs, Page, StatTile, useFormat, useOps } from '@/components/admin/ui';
 import { statusKey } from '@/components/admin/orderMeta';
-import { Funnel, OrdersRevenueChart, defaultRange } from '../dashboard/pages/Home';
+import { Funnel, OrdersRevenueChart } from '../dashboard/pages/Home';
+import { rangeForDays } from '@/components/dashboard/intelligence/routing';
 
 const TABS = ['sales', 'confirmation', 'fulfillment', 'products', 'acquisition'];
 
@@ -49,7 +50,7 @@ export default function CommerceAnalytics() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.includes(params.get('tab')) ? params.get('tab') : canReadOrders ? 'sales' : 'products';
   const range = useAnalyticsRange();
-  const fallback = useMemo(() => defaultRange(30), []);
+  const fallback = useMemo(() => rangeForDays(30), []);
   const from = range.from || fallback.from;
   const to = range.to || fallback.to;
   const invalid = from > to;

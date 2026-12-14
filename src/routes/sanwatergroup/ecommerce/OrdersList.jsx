@@ -8,7 +8,7 @@ import { commerceRoutes } from '@/configs/routes/routesConfig';
 import { useRemote, message } from '@/components/ecommerce/shared';
 import { getWilayas } from '@/services/shipping/shippingServices';
 import ActionMenu from '@/components/dashboard/ActionMenu';
-import { refreshNewOrderCount } from '@/components/dashboard/Sidebar';
+import { refreshNewOrderCount } from '@/components/dashboard/navigation';
 import { ACQUISITION_CHANNELS, channelKey } from '@/lib/i18n_commerce';
 import {
   Badge, Banner, ConfirmDialog, Dialog, EmptyState, Field, IndexTabs, Ltr, Page, Pagination, SearchField, SkeletonRows,
@@ -21,7 +21,7 @@ import { bulkOrderAction, fetchOrdersForExport, orderAction } from '@/components
 
 const PAGE_SIZE = 25;
 const COLUMNS_KEY = 'sanwater.orders.columns';
-const OPTIONAL_COLUMNS = ['payment', 'assigned', 'source', 'deliveryType', 'tracking'];
+const OPTIONAL_COLUMNS = ['payment', 'assigned', 'source', 'acquisition', 'deliveryType', 'tracking'];
 const ADVANCED = ['paymentStatus', 'deliveryType', 'wilaya', 'commune', 'product', 'source', 'channel', 'campaign', 'acquisitionSource', 'from', 'to', 'assignment'];
 const LIST_KEYS = ['page', 'commercialStatus', 'view', 'sort', 'limit'];
 
@@ -38,6 +38,13 @@ export function PaymentBadge({ order }) {
 function readColumns() {
   try { const saved = JSON.parse(localStorage.getItem(COLUMNS_KEY)); if (Array.isArray(saved)) return saved; } catch { /* default */ }
   return ['payment', 'assigned'];
+}
+
+function acquisitionSummary(attribution, raw) {
+  if (!attribution) return <span className="sw-muted">—</span>;
+  const parts = [attribution.source, attribution.campaign].filter(Boolean);
+  if (parts.length) return <Ltr>{parts.join(' · ')}</Ltr>;
+  return attribution.channel ? raw(`commerce.${channelKey(attribution.channel)}`) : '—';
 }
 
 function productSummary(order) {
@@ -333,6 +340,7 @@ export default function OrdersList() {
                 {show('payment') && <th>{t('colPayment')}</th>}
                 {show('assigned') && <th>{t('colAssigned')}</th>}
                 {show('source') && <th>{t('colSource')}</th>}
+                {show('acquisition') && <th>{t('col_acquisition')}</th>}
                 {show('deliveryType') && <th>{t('colDeliveryType')}</th>}
                 {show('tracking') && <th>{t('colTracking')}</th>}
                 <th className="sw-col-actions"><span className="sr-only">{t('actions')}</span></th>
@@ -365,6 +373,7 @@ export default function OrdersList() {
                     {show('payment') && <td data-label={t('colPayment')}><PaymentBadge order={o} /></td>}
                     {show('assigned') && <td data-label={t('colAssigned')} className="whitespace-nowrap">{o.assignment ? staffName.get(String(o.assignment)) || '—' : <span className="sw-muted">{t('unassigned')}</span>}</td>}
                     {show('source') && <td data-label={t('colSource')}>{raw(`commerce.${o.source}`)}</td>}
+                    {show('acquisition') && <td data-label={t('col_acquisition')}>{acquisitionSummary(o.attribution, raw)}</td>}
                     {show('deliveryType') && <td data-label={t('colDeliveryType')}>{o.delivery?.deliveryType ? raw(`commerce.${o.delivery.deliveryType}`) : '—'}</td>}
                     {show('tracking') && <td data-label={t('colTracking')}>{o.shipment?.trackingNumber ? <Ltr>{o.shipment.trackingNumber}</Ltr> : '—'}</td>}
                     <td className="sw-col-actions">

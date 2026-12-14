@@ -5,7 +5,6 @@ import { MoreHorizontal } from 'lucide-react';
 /**
  * Contextual actions menu. Renders in a portal so it is never clipped by
  * scrolling tables; children are plain <button>/<a> elements.
- * `children` may be a function receiving `close` for custom content.
  */
 export default function ActionMenu({ label, children, trigger: triggerContent, className = '' }) {
   const [open, setOpen] = useState(false);
@@ -52,7 +51,7 @@ export default function ActionMenu({ label, children, trigger: triggerContent, c
     {open && createPortal(
       <div id={id} ref={popup} role="group" aria-label={label} className="sw-admin sw-action-menu fixed z-[100] grid max-h-[calc(100vh-16px)] w-60 max-w-[calc(100vw-16px)] gap-0.5 overflow-y-auto rounded-[10px] bg-white p-1.5 text-[13px] text-[var(--sw-ink)] shadow-[var(--sw-shadow-pop)] [&>a]:flex [&>a]:min-h-8 [&>a]:items-center [&>a]:gap-2 [&>a]:rounded-md [&>a]:px-2.5 [&>button]:flex [&>button]:min-h-8 [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-md [&>button]:px-2.5 [&>button]:text-start [&>a:hover]:bg-[var(--sw-hover)] [&>button:hover]:bg-[var(--sw-hover)] [&>button:disabled]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--sw-muted)]"
         onClick={event => { event.stopPropagation(); if (event.target.closest('a,button')) closeAndFocus(); }}>
-        {typeof children === 'function' ? children(closeAndFocus) : children}
+        {children}
       </div>, document.body)}
   </>;
 }

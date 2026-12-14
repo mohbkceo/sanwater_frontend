@@ -19,7 +19,6 @@ import { statusKey } from '@/components/admin/orderMeta';
 import Analytics from './Analytics';
 
 const { ECOMMERCE, PRODUCTS } = PERMISSIONS;
-export const defaultRange = (days = 30) => rangeForDays(days);
 
 /** Orders (bars) and order value (line) per day, on two axes. */
 export function OrdersRevenueChart({ rows, height = 260 }) {
@@ -106,7 +105,7 @@ function CommerceHome({ canReports }) {
   const f = useFormat();
   const { can } = usePermissions();
   const range = useAnalyticsRange();
-  const fallback = useMemo(() => defaultRange(30), []);
+  const fallback = useMemo(() => rangeForDays(30), []);
   const from = range.from || fallback.from;
   const to = range.to || fallback.to;
   const counts = useRemote('/orders/counts');

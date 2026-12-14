@@ -13,7 +13,10 @@ for (const file of files) {
   const source = fs.readFileSync(file, 'utf8');
   const usesOps = /useOps\(/.test(source);
   for (const m of source.matchAll(/['"`]ops\.([A-Za-z0-9_]+)['"`]/g)) used.add(m[1]);
-  if (usesOps) for (const m of source.matchAll(/\b(?:t|tx)\(\s*['"]([A-Za-z0-9_]+)['"]/g)) used.add(m[1]);
+  if (usesOps) {
+    const names = new Set([...source.matchAll(/\{\s*t(?:\s*:\s*(\w+))?[^}]*\}\s*=\s*useOps\(/g)].map((m) => m[1] || 't'));
+    for (const name of names) for (const m of source.matchAll(new RegExp(`\\b${name}\\(\\s*['"]([A-Za-z0-9_]+)['"]`, 'g'))) used.add(m[1]);
+  }
 }
 const dynamic = [
   ...STATUSES.map((s) => `status_${s}`), ...VIEWS.map((v) => `view_${v}`), ...Object.values(ACTION_KEY), ...Object.values(OUTCOME_KEY),
@@ -21,7 +24,7 @@ const dynamic = [
   ...['unpaid', 'partial', 'paid', 'pending', 'refunded'].map((k) => `payFilter_${k}`),
   ...['paymentStatus', 'deliveryType', 'wilaya', 'commune', 'product', 'source', 'channel', 'campaign', 'acquisitionSource', 'from', 'to', 'assignment'].map((k) => `filter_${k}`),
   ...['newest', 'oldest', 'totalDesc', 'totalAsc'].map((k) => `sort_${k}`),
-  ...['payment', 'assigned', 'source', 'deliveryType', 'tracking'].map((k) => `col_${k}`),
+  ...['payment', 'assigned', 'source', 'acquisition', 'deliveryType', 'tracking'].map((k) => `col_${k}`),
   ...['PENDING', 'CONFIRMED', 'PREPARING', 'IN_PRODUCTION', 'PREPARED', 'READY_TO_SHIP', 'RETURNED_AWAITING_INSPECTION', 'LEGACY_UNINITIALIZED'].map((k) => `stage_${k}`),
   ...['NONE', 'RESERVED', 'CONSUMED', 'RELEASED', 'RESTOCKED'].map((k) => `inv_${k}`),
   ...['INFO', 'WARNING', 'CRITICAL'].map((k) => `sev_${k}`),

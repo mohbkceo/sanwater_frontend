@@ -483,3 +483,7 @@ html:has(.sw-admin) { overflow: hidden; }
   .sw-admin .sw-table-stack td[data-label] > * { grid-column: 2; justify-self: start; }
   .sw-admin .sw-table-stack td.sw-primary-cell { padding-bottom: 4px; }
 }
+.sw-admin .commerce a.sw-settings-link { text-decoration: none; color: var(--sw-ink); }
+/* Primary actions on legacy pages use the brand blue, whatever accent they were built with. */
+.sw-admin .sw-route :where(button, a):where(.bg-cyan-500, .bg-cyan-600, .bg-teal-600, .bg-sky-600, .bg-indigo-600, .bg-blue-500) { background-color: var(--sw-blue); }
+.sw-admin .sw-route :where(button, a):where(.bg-cyan-500, .bg-cyan-600, .bg-teal-600, .bg-sky-600, .bg-indigo-600, .bg-blue-500):hover:not(:disabled) { background-color: var(--sw-blue-hover); }

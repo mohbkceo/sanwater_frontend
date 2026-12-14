@@ -15,6 +15,7 @@ import ProductRow from "@/components/products/ProductRow";
 import { PageHeader } from '@/components/dashboard/AdminUI';
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/configs/permissions";
+import InventoryView from "./InventoryView";
 
 const PAGE_SIZE = 24;
 const control = "min-h-11 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-blue-600";
@@ -107,6 +108,11 @@ function DeleteProductDialog({ product, busy, onCancel, onConfirm, t }) {
 }
 
 export default function ProductsPage() {
+  const [params] = useSearchParams();
+  return params.get("view") === "inventory" ? <InventoryView /> : <CatalogPage />;
+}
+
+function CatalogPage() {
   const { t, lang } = useTranslation();
   const tx = useIntelligenceCopy();
   const { can } = usePermissions();
