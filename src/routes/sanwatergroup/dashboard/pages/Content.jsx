@@ -1,82 +1,24 @@
-import React from "react";
-import { Link } from "react-router-dom";
-import { ChevronRight, FileText, Image, ShoppingBag } from "lucide-react";
-import { SANWATERGROUPROUTES } from "@/configs/routes/routesConfig";
+import { Link } from 'react-router-dom';
+import { FileText, Globe, Megaphone, Plus } from 'lucide-react';
+import { ActionCard, PageHeader } from '@/components/dashboard/AdminUI';
+import { usePermissions } from '@/hooks/usePermissions';
+import { SANWATERGROUPROUTES as routes } from "@/configs/routes/routesConfig";
+import { PERMISSIONS } from "@/configs/permissions";
 import { useTranslation } from "@/lib/i18n";
 
-const editContents = [
-  {
-    id: 1,
-    label: "admin.content.news",
-    path: SANWATERGROUPROUTES.content.children.news.fullPath,
-    description: "admin.content.news_description",
-    icon: FileText,
-  },
-  {
-    id: 3,
-    label: "admin.content.sales",
-    path: SANWATERGROUPROUTES.content.children.sales.fullPath,
-    description: "admin.content.sales_description",
-    icon: ShoppingBag,
-  },
-];
-
-function Content() {
+export default function Content() {
   const { t } = useTranslation();
-
+  const { can } = usePermissions();
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4 md:p-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-slate-900 md:text-3xl">
-            {t("admin.content.title")}
-          </h1>
-          <p className="mt-2 text-sm text-slate-600 md:text-base">
-            {t("admin.content.description")}
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {editContents.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <Link
-                key={item.id}
-                to={item.path}
-                className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-lg"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-white transition-transform duration-300 group-hover:scale-105">
-                    <Icon size={22} />
-                  </div>
-
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors group-hover:bg-slate-900 group-hover:text-white">
-                    <ChevronRight size={18} />
-                  </div>
-                </div>
-
-                <div className="mt-5">
-                  <h2 className="text-lg font-semibold text-slate-900">
-                    {t(item.label)}
-                  </h2>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    {t(item.description)}
-                  </p>
-                </div>
-
-                <div className="mt-5 h-px w-full bg-slate-100" />
-
-                <div className="mt-4 text-sm font-medium text-slate-700 transition-colors group-hover:text-slate-950">
-                  {t("admin.content.open_section")}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+    <section>
+      <PageHeader eyebrow={t('design.websiteContent')} title={t('admin.content.title')} description={t('design.contentDescription')} />
+      <div className="sw-action-grid">
+        {can(PERMISSIONS.CONTENT.VIEW) && <ActionCard icon={FileText} title={t('admin.content.news')} description={t('design.newsDescription')} to={routes.content.children.news.fullPath} action={t('design.manageNews')} tone="sw-action-card-blue">
+          {can(PERMISSIONS.CONTENT.MANAGE) && <Link className="sw-text-link" to={`${routes.content.children.news.fullPath}/create`}><Plus size={15} aria-hidden="true" />{t('design.createArticle')}</Link>}
+        </ActionCard>}
+        {can(PERMISSIONS.CONTENT.MANAGE) && <ActionCard icon={Megaphone} title={t('admin.content.sales')} description={t('design.salesDescription')} to={routes.content.children.sales.fullPath} action={t('design.manageSales')} />}
       </div>
-    </div>
+      <p className="sw-note"><Globe size={18} aria-hidden="true" />{t('design.contentNote')}</p>
+    </section>
   );
 }
-
-export default Content;

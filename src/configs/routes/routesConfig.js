@@ -12,6 +12,7 @@ export const FAVORITES = `/favorites`;
 export const AUTH = `${mainSanWaterRoute}/auth`
 
 export const SANWATERGROUPROUTES = {
+    ecommerce: { subPath: 'ecommerce', fullPath: `${mainSanWaterRoute}/ecommerce` },
     home: { subPath: '', fullPath: mainSanWaterRoute },
     analytics: { subPath: 'analytics', fullPath: `${mainSanWaterRoute}/analytics` },
     attention: { subPath: 'attention', fullPath: `${mainSanWaterRoute}/attention` },
@@ -124,4 +125,23 @@ export const SANWATERGROUPROUTES = {
             fullPath: `${mainSanWaterRoute}/auth/register`
         },
     }
+}
+
+const routes = SANWATERGROUPROUTES;
+const commerceBase = routes.ecommerce.fullPath;
+export const commerceRoutes = {
+    products: `${routes.products.list.fullPath}?isEcommerce=true`,
+    families: routes.products.families.control.fullPath,
+    shipping: routes.products.shipping.fullPath,
+    orders: `${commerceBase}/orders`,
+    customers: `${commerceBase}/customers`,
+    imports: `${commerceBase}/imports`,
+    settings: `${commerceBase}/settings`,
+    analytics: `${commerceBase}/analytics`,
+};
+
+export const isRouteWithin = (pathname, base) => pathname === base || pathname.startsWith(`${base}/`);
+
+export function isCommerceWorkspace(pathname) {
+    return isRouteWithin(pathname, commerceBase) || isRouteWithin(pathname, routes.products.list.fullPath);
 }

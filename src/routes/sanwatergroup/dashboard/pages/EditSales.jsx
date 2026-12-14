@@ -245,7 +245,7 @@ export default function EditSalesPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50 px-6 text-gray-900">
+      <div className="flex min-h-48 items-center justify-center text-gray-900">
         <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
           <Loader2 className="h-5 w-5 animate-spin text-cyan-500" />
           <span className="text-sm font-medium text-gray-600">{t("admin.sales.loading_editor")}</span>
@@ -255,18 +255,12 @@ export default function EditSalesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-6 text-gray-900 md:px-6 lg:px-8">
+    <div className="min-w-0 text-gray-900">
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold tracking-[0.2em] text-cyan-700 uppercase">
-                {t("admin.sales.cms_editor")}
-              </div>
               <h1 className="text-2xl font-semibold tracking-tight text-gray-900 md:text-4xl">{t("admin.sales.edit_sales_contact_page")}</h1>
-              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-gray-500 md:text-base">
-                {t("admin.sales.manage_the_public_page_content_add_or_reorder_sections")}
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -293,7 +287,7 @@ export default function EditSalesPage() {
             <span className={`rounded-full px-3 py-1 ${isDirty ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
               {isDirty ? t("admin.sales.unsaved_changes") : t("admin.sales.synced")}
             </span>
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-gray-600">{t("admin.sales.slug")} {SLUG}</span>
+
           </div>
 
           {error ? (
@@ -310,7 +304,7 @@ export default function EditSalesPage() {
 
         <div className={`grid gap-6 ${preview ? 'xl:grid-cols-[1.15fr_0.85fr]' : 'grid-cols-1'}`}>
           <div className="space-y-6">
-            <SectionShell title={t("admin.sales.page_identity")} subtitle={t("admin.sales.page_identity_description")}>
+            <SectionShell title={t("admin.sales.page_identity")}>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <FieldLabel>{t("admin.sales.main_title")}</FieldLabel>
@@ -341,7 +335,6 @@ export default function EditSalesPage() {
 
             <SectionShell
               title={t("admin.sales.office_sections")}
-              subtitle={t("admin.sales.office_sections_description")}
               action={
                 <ActionButton
                   onClick={() =>
@@ -582,7 +575,6 @@ export default function EditSalesPage() {
 
             <SectionShell
               title={t("admin.sales.sales_blocks")}
-              subtitle={t("admin.sales.sales_blocks_description")}
               action={
                 <ActionButton
                   onClick={() =>
@@ -727,7 +719,7 @@ export default function EditSalesPage() {
 
           {preview ? (
             <div className="space-y-6 lg:sticky lg:top-6 lg:self-start">
-              <SectionShell title={t("admin.sales.live_preview")} subtitle={t("admin.sales.live_preview_description")}>
+              <SectionShell title={t("admin.sales.live_preview")}>
                 <div className="rounded-3xl border border-gray-200 bg-white p-5">
                   <div className="mb-6 text-center">
                     <div className="mx-auto mb-4 w-28 opacity-90">

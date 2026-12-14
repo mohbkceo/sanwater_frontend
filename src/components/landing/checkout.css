@@ -1,0 +1,36 @@
+.sw-checkout { color:var(--ink); display:grid; gap:1rem; scroll-margin-block:1.25rem; min-width:0; text-align:start }
+.sw-checkout h2 { margin:1.25rem 0 0; font-size:clamp(1.25rem,2vw,1.55rem); letter-spacing:-.025em; line-height:1.2; font-weight:650 }
+.sw-checkout :is(fieldset,legend) { padding:0; margin:0; border:0; min-width:0 }
+.sw-form-body { display:grid; gap:.95rem }
+.sw-location-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem }
+.sw-field { display:grid; gap:.4rem; min-width:0; align-content:start }
+.sw-field label,.sw-methods legend { font-size:.88rem; font-weight:600; }
+.sw-field :is(input,select) { box-sizing:border-box; max-width:100%; width:100%; min-width:0; padding:.6rem .8rem; min-height:46px; font:inherit; font-size:1rem; line-height:1.4; background:#fff; color:var(--ink); border:1px solid #91a0a6; border-radius:.5rem }
+.sw-field :is(input,select):disabled { background:#f2f3f2; color:#58686f; opacity:1 }
+.sw-field small,.sw-note,.sw-receipt p { color:var(--muted); font-size:.85rem; line-height:1.5; margin:0 }
+.sw-methods > div { display:flex; gap:.6rem; flex-wrap:wrap; padding-block-start:.45rem }
+.sw-methods label { display:flex; align-items:center; justify-content:center; gap:.4rem; flex:1 0 auto; position:relative; min-height:44px; border:1px solid #91a0a6; border-radius:.5rem; cursor:pointer; font-size:.9rem }
+.sw-methods input { width:1rem; height:1rem; accent-color:var(--accent) }
+.sw-methods label:has(:checked) { background:#edf5f7; border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent) }
+.sw-methods label:has(:focus-visible),.sw-checkout :is(button,a,input,select):focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.sw-totals { display:grid; gap:.55rem; background:#f2f4f2; border-radius:.7rem; margin:0; padding:1.1rem 1.2rem; font-variant-numeric:tabular-nums }
+.sw-totals > div { display:flex; justify-content:space-between; gap:.75rem; font-size:.88rem }
+.sw-totals :is(dt,dd) { margin:0 }
+.sw-totals dt { color:var(--muted); flex:none; max-width:45% }
+.sw-totals dd { text-align:end; min-width:0; overflow-wrap:anywhere }
+.sw-totals > div:last-child { padding-top:.8rem; margin-top:.4rem; border-block-start:1px solid var(--line); font-size:1.15rem; font-weight:650 }
+.sw-totals > div:last-child dt { color:var(--ink) }
+.sw-place { display:flex; justify-content:center; align-items:center; gap:.75rem; border:0; color:white; background:var(--accent); border-radius:.55rem; min-height:50px; padding:.7rem 1rem; cursor:pointer; font:inherit; font-weight:650 }
+.sw-place[disabled] { background:#525f65; cursor:default }
+:dir(rtl) .sw-place svg { transform:scaleX(-1) }
+.sw-checkout .sw-problem { color:#913828; font-size:.85rem; line-height:1.45; margin:0 }
+.sw-text-action,.sw-receipt a,.sw-checkout > a { color:var(--accent); text-decoration:underline; text-underline-offset:.15em; border:0; background:transparent; font:inherit; font-weight:600; min-height:44px; cursor:pointer; justify-self:start; padding:0; display:inline-flex; align-items:center }
+.sw-receipt { padding-block:1rem }
+.sw-receipt-mark { display:grid; place-items:center; width:3rem; height:3rem; border-radius:50%; color:#fff; background:var(--accent) }
+.sw-receipt h2 { margin-top:.25rem }
+.sw-receipt .sw-receipt-number { color:var(--ink); font-size:1rem; font-weight:600; font-variant-numeric:tabular-nums }
+.sw-receipt-number bdi { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.02em }
+.sw-next h3 { margin:.25rem 0 .5rem; font-size:.95rem; font-weight:650 }
+.sw-next ol { margin:0; padding-inline-start:1.2rem; list-style:decimal; display:grid; gap:.35rem; color:var(--muted); font-size:.88rem; line-height:1.5 }
+.sw-checkout .sw-sr,.sw-trap { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+@media(max-width:360px) { .sw-location-pair { grid-template-columns:1fr } }

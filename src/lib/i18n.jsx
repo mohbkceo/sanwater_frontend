@@ -1,8 +1,15 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useState, useEffect, createContext, useContext } from "react";
+import { useState, useEffect, createContext, useContext, useCallback, useMemo } from "react";
 import { fr } from "./i18n_fr";
 import { ar } from "./i18n_ar";
 import { adminTranslations } from "./i18n_admin";
+import { commerceTranslations } from './i18n_commerce';
+import { landingTranslations } from './i18n_landing';
+import { designTranslations } from './i18n_design';
+import { enhancementTranslations } from './i18n_enhancements';
+import { catalogTranslations } from './i18n_catalog';
+import { checkoutTranslations } from './i18n_checkout';
+import { landingLinkTranslations } from './i18n_landing_links';
 
 const translations = {
   en: {
@@ -255,6 +262,13 @@ const translations = {
   fr: { ...fr, admin: adminTranslations.fr },
   ar: { ...ar, admin: adminTranslations.ar },
 };
+for (const lang of ['fr', 'ar', 'en']) translations[lang].commerce = commerceTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].landing = landingTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].design = designTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].enhance = enhancementTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].catalog = catalogTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].checkout = checkoutTranslations[lang];
+for (const lang of ['fr', 'ar', 'en']) translations[lang].landingLinks = landingLinkTranslations[lang];
 
 export const SUPPORTED_LANGUAGES = ["fr", "ar", "en"];
 
@@ -285,7 +299,7 @@ export function I18nProvider({ children }) {
   // {{count}}/{{date}} placeholders and were being called with a second
   // argument — but until now nothing substituted them, so real visitors
   // saw the literal "{{count}} roles available." text.
-  const t = (path, vars) => {
+  const t = useCallback((path, vars) => {
     const keys = path.split(".");
     let result = translations[lang];
     for (const key of keys) {
@@ -302,10 +316,12 @@ export function I18nProvider({ children }) {
     return result.replace(/\{\{(\w+)\}\}/g, (match, key) =>
       key in vars ? String(vars[key]) : match,
     );
-  };
+  }, [lang]);
+
+  const context = useMemo(() => ({ lang, setLang, t, direction }), [lang, t, direction]);
 
   return (
-    <I18nContext.Provider value={{ lang, setLang, t, direction }}>
+    <I18nContext.Provider value={context}>
       {children}
     </I18nContext.Provider>
   );

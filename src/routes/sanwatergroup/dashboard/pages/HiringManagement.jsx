@@ -1,3 +1,9 @@
+import ActionMenu from "@/components/dashboard/ActionMenu";
+import { applicationPath, publicSiteUrl } from "@/lib/publicLinks";
+import { applicationHost, externalApplicationUrl, externalLinkProps, normalizeApplicationUrl, MAX_APPLICATION_URL_LENGTH } from "@/lib/applicationUrl";
+import { toast } from "sonner";
+import { SANWATERGROUPROUTES } from "@/configs/routes/routesConfig";
+import { Link } from "react-router-dom";
 import { useTranslation } from "@/lib/i18n";
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -5,7 +11,7 @@ import { contentAPI } from "@/services/baseAPIs";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/configs/permissions";
 
-import { Plus, Search, RefreshCw } from "lucide-react";
+import { ExternalLink, Plus, Search, RefreshCw } from "lucide-react";
 
 /* =========================================================
    CONSTANTS
@@ -20,6 +26,7 @@ const EMPTY_FORM = {
   benefitsText: "",
   status: "draft",
   publishDate: "",
+  applicationUrl: "",
 };
 
 const STATUS_META = {
@@ -70,9 +77,9 @@ function formatDate(value, lang) {
    FORM COMPONENTS
 ========================================================= */
 
-function FieldLabel({ children, required = false }) {
+function FieldLabel({ children, required = false, htmlFor }) {
   return (
-    <label className="mb-2 block text-sm font-medium text-slate-800">
+    <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-slate-800">
       {children}
 
       {required && <span className="ms-1 text-blue-600">*</span>}
@@ -279,53 +286,40 @@ function Modal({
    STAT
 ========================================================= */
 
-function StatCard({ label, value, active = false }) {
-  return (
-    <div
-      className={`
-        rounded-2xl
-        border
-        px-4
-        py-4
-        ${
-          active
-            ? "border-blue-100 bg-blue-50/70"
-            : "border-slate-200/70 bg-white"
-        }
-      `}
-    >
-      <p
-        className={`
-          text-[10px]
-          font-semibold
-          uppercase
-          tracking-[0.12em]
-          ${active ? "text-blue-600" : "text-slate-400"}
-        `}
-      >
-        {label}
-      </p>
-
-      <p
-        className={`
-          mt-2
-          text-2xl
-          font-semibold
-          tracking-tight
-          ${active ? "text-blue-700" : "text-slate-950"}
-        `}
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
 
 /* =========================================================
    HIRING CARD
 ========================================================= */
 
-function HiringCard({ item, onEdit, onDelete, onPreview, canManage = true }) {
+function ApplicationLinkBadge({ item, className = "" }) {
+  const { t } = useTranslation();
+  const url = externalApplicationUrl(item);
+  if (!url) return null;
+  return (
+    <span title={url} className={`inline-flex max-w-full items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700 ${className}`}>
+      <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span className="truncate">{t("enhance.externalApply", { host: applicationHost(url) })}</span>
+    </span>
+  );
+}
+
+function HiringActions({item,onPreview,onStatus,onDelete,canManage}) {
+  const {t}=useTranslation();
+  const externalUrl=externalApplicationUrl(item);
+  return (
+          <ActionMenu label={t('design.productActions',{name:item.title})}>
+            <button type="button" onClick={()=>onPreview(item)}>{t('enhance.viewJob')}</button>
+            <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(publicSiteUrl(applicationPath(item._id)));toast.success(t('enhance.linkCopied'));}catch{toast.error(t('enhance.copyFailed'));}}}>{t('enhance.copyApplication')}</button>
+            <a href={publicSiteUrl(applicationPath(item._id))} target="_blank" rel="noreferrer">{t('enhance.openApplication')}</a>
+            {externalUrl&&<a href={externalUrl} {...externalLinkProps}>{t('enhance.openExternalApplication')}</a>}
+            <Link to={`${SANWATERGROUPROUTES.applications.fullPath}?hiringId=${encodeURIComponent(item._id)}`}>{t('enhance.viewApplications')}</Link>
+            <button type="button" onClick={async()=>{try{const url=publicSiteUrl(applicationPath(item._id));if(navigator.share)await navigator.share({title:item.title,url});else{await navigator.clipboard.writeText(url);toast.success(t('enhance.linkCopied'));}}catch(error){if(error.name!=='AbortError')toast.error(t('enhance.copyFailed'));}}}>{t('enhance.shareLink')}</button>
+            {canManage&&<><button type="button" onClick={()=>onStatus(item)}>{item.status==='published'?t('enhance.closeJob'):item.status==='closed'?t('enhance.reopenJob'):t('admin.news.publish')}</button><button type="button" className="text-rose-700" onClick={()=>onDelete(item)}>{t('admin.common.delete')}</button></>}
+          </ActionMenu>
+  );
+}
+
+function HiringCard({ item, onEdit, onDelete, onPreview, onStatus, canManage = true }) {
   const { lang, t } = useTranslation();
   const meta = STATUS_META[item.status] || STATUS_META.draft;
 
@@ -374,6 +368,8 @@ function HiringCard({ item, onEdit, onDelete, onPreview, canManage = true }) {
 
             <span>{item.type || t("admin.hiring.type_not_specified")}</span>
           </div>
+
+          <ApplicationLinkBadge item={item} className="mt-2.5" />
         </div>
 
         <button
@@ -445,78 +441,11 @@ function HiringCard({ item, onEdit, onDelete, onPreview, canManage = true }) {
         </div>
       )}
 
-      {/* Footer */}
-      <div
-        className="
-          mt-5
-          flex
-          flex-col
-          gap-3
-          border-t
-          border-slate-100
-          pt-4
-          sm:flex-row
-          sm:items-center
-          sm:justify-between
-        "
-      >
-        <div className="text-[11px] text-slate-400">
-          {t("admin.hiring.published")}{" "}
-          <span className="font-medium text-slate-600">
-            {formatDate(item.publishDate, lang)}
-          </span>
-        </div>
-
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <span className="text-xs text-slate-600">{formatDate(item.publishDate,lang)}</span>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onEdit(item)}
-            disabled={!canManage}
-            className="
-              rounded-xl
-              border
-              border-slate-200
-              bg-white
-              px-3
-              py-2
-              text-xs
-              font-medium
-              text-slate-600
-              transition
-              hover:border-blue-100
-              hover:bg-blue-50
-              hover:text-blue-700
-              disabled:cursor-not-allowed
-              disabled:opacity-40
-            "
-          >
-            {t("admin.hiring.edit")}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onDelete(item)}
-            disabled={!canManage}
-            className="
-              rounded-xl
-              border
-              border-slate-200
-              bg-white
-              px-3
-              py-2
-              text-xs
-              font-medium
-              text-slate-500
-              transition
-              hover:border-red-100
-              hover:bg-red-50
-              hover:text-red-600
-              disabled:cursor-not-allowed
-              disabled:opacity-40
-            "
-          >
-            {t("admin.hiring.delete")}
-          </button>
+          {canManage&&<button type="button" onClick={()=>onEdit(item)} className="sw-button sw-button-secondary">{t('admin.common.edit')}</button>}
+          <HiringActions item={item} onPreview={onPreview} onStatus={onStatus} onDelete={onDelete} canManage={canManage}/>
         </div>
       </div>
     </article>
@@ -669,6 +598,8 @@ function HiringManagement() {
 
   const [form, setForm] = useState(EMPTY_FORM);
 
+  const [applicationUrlError, setApplicationUrlError] = useState("");
+
   /* =======================================================
      DATA
   ======================================================= */
@@ -698,22 +629,6 @@ function HiringManagement() {
   useEffect(() => {
     fetchHiring();
   }, []);
-
-  /* =======================================================
-     STATS
-  ======================================================= */
-
-  const stats = useMemo(() => {
-    return {
-      total: hiring.length,
-
-      published: hiring.filter((item) => item.status === "published").length,
-
-      drafts: hiring.filter((item) => item.status === "draft").length,
-
-      closed: hiring.filter((item) => item.status === "closed").length,
-    };
-  }, [hiring]);
 
   /* =======================================================
      FILTER + SORT
@@ -774,6 +689,7 @@ function HiringManagement() {
   const openCreate = () => {
     setEditingItem(null);
     setFormError("");
+    setApplicationUrlError("");
     setForm(EMPTY_FORM);
     setIsFormOpen(true);
   };
@@ -781,6 +697,7 @@ function HiringManagement() {
   const openEdit = (item) => {
     setEditingItem(item);
     setFormError("");
+    setApplicationUrlError("");
 
     setForm({
       title: item.title || "",
@@ -797,6 +714,8 @@ function HiringManagement() {
       publishDate: item.publishDate
         ? new Date(item.publishDate).toISOString().slice(0, 10)
         : "",
+
+      applicationUrl: item.applicationUrl || "",
     });
 
     setIsFormOpen(true);
@@ -808,6 +727,7 @@ function HiringManagement() {
     setIsFormOpen(false);
     setEditingItem(null);
     setFormError("");
+    setApplicationUrlError("");
     setForm(EMPTY_FORM);
   };
 
@@ -815,6 +735,16 @@ function HiringManagement() {
     event.preventDefault();
 
     setFormError("");
+
+    const applicationUrl = normalizeApplicationUrl(form.applicationUrl);
+
+    if (applicationUrl === null) {
+      setApplicationUrlError(t("enhance.applicationLinkInvalid"));
+      document.getElementById("hiring-application-url")?.focus();
+      return;
+    }
+
+    setApplicationUrlError("");
 
     const payload = {
       title: form.title.trim(),
@@ -827,6 +757,9 @@ function HiringManagement() {
       benefits: splitLines(form.benefitsText),
 
       status: form.status,
+
+      // '' removes the link; the built-in application form is then used.
+      applicationUrl,
 
       ...(form.publishDate
         ? {
@@ -861,6 +794,10 @@ function HiringManagement() {
     } catch (error) {
       console.error("Error saving hiring post:", error);
 
+      if (error?.response?.data?.fields?.applicationUrl) {
+        setApplicationUrlError(t("enhance.applicationLinkInvalid"));
+      }
+
       setFormError(
         error?.response?.data?.message || t("admin.hiring.failed_to_save_job_post"),
       );
@@ -873,6 +810,16 @@ function HiringManagement() {
      DELETE
   ======================================================= */
 
+  async function changeHiringStatus(item) {
+    if (submitting || !canManage) return;
+    setSubmitting(true);
+    try {
+      await contentAPI.put(`/hiring/${item._id}`,{status:item.status==='published'?'closed':'published'});
+      await fetchHiring(true);
+      toast.success(t('enhance.jobUpdated'));
+    } catch { toast.error(t('enhance.actionFailed')); }
+    finally { setSubmitting(false); }
+  }
   const confirmDelete = (item) => {
     if (!canManage) return;
 
@@ -902,7 +849,7 @@ function HiringManagement() {
   ======================================================= */
 
   return (
-    <div className="min-h-full bg-[#f5f8fc] px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+    <div className="min-w-0">
       <div className="mx-auto max-w-[1800px]">
         {/* =================================================
             FLOATING COMMAND BAR
@@ -914,14 +861,12 @@ function HiringManagement() {
               flex
               flex-col
               gap-4
-              rounded-[24px]
+              rounded-xl
               border
-              border-white/80
-              bg-white/72
+              border-slate-200
+              bg-white
               px-4
               py-3
-              backdrop-blur-2xl
-              backdrop-saturate-150
               shadow-xs
               sm:px-5
               lg:flex-row
@@ -954,16 +899,15 @@ function HiringManagement() {
                     text-blue-700
                   "
                 >
-                  {stats.total}
+                  {hiring.length}
                 </span>
               </div>
-
-              <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                {t("admin.hiring.create_organize_and_publish_job_opportunities")}
-              </p>
             </div>
 
-            <div className="flex w-full items-center gap-2 lg:w-auto">
+            <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+              <Link to={SANWATERGROUPROUTES.applications.fullPath} className="inline-flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                {t("admin.nav.applications")}
+              </Link>
               <button
                 type="button"
                 onClick={() => fetchHiring(true)}
@@ -1034,23 +978,7 @@ function HiringManagement() {
             STATS
         ================================================= */}
 
-        <div
-          className="
-            mb-6
-            grid
-            grid-cols-2
-            gap-3
-            lg:grid-cols-4
-          "
-        >
-          <StatCard label={t("admin.hiring.total_posts")} value={stats.total} />
 
-          <StatCard label={t("admin.hiring.published")} value={stats.published} active />
-
-          <StatCard label={t("admin.hiring.drafts")} value={stats.drafts} />
-
-          <StatCard label={t("admin.hiring.closed")} value={stats.closed} />
-        </div>
 
         {/* =================================================
             FILTER BAR
@@ -1318,6 +1246,7 @@ function HiringManagement() {
                 <HiringCard
                   key={item._id}
                   item={item}
+                  onStatus={changeHiringStatus}
                   onEdit={openEdit}
                   onDelete={confirmDelete}
                   onPreview={setPreviewItem}
@@ -1360,6 +1289,8 @@ function HiringManagement() {
                             <p className="mt-1 line-clamp-1 text-xs text-slate-400">
                               {item.description}
                             </p>
+
+                            <ApplicationLinkBadge item={item} className="mt-2" />
                           </div>
                         </Td>
 
@@ -1388,52 +1319,8 @@ function HiringManagement() {
 
                         <Td align="right">
                           <div className="flex justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setPreviewItem(item)}
-                              className="
-                                  rounded-xl
-                                  border
-                                  border-slate-200
-                                  bg-white
-                                  px-3
-                                  py-2
-                                  text-xs
-                                  font-medium
-                                  text-slate-600
-                                  transition
-                                  hover:border-blue-100
-                                  hover:bg-blue-50
-                                  hover:text-blue-700
-                                "
-                            >
-                              {t("admin.hiring.preview")}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => openEdit(item)}
-                              disabled={!canManage}
-                              className="
-                                  rounded-xl
-                                  border
-                                  border-slate-200
-                                  bg-white
-                                  px-3
-                                  py-2
-                                  text-xs
-                                  font-medium
-                                  text-slate-600
-                                  transition
-                                  hover:border-blue-100
-                                  hover:bg-blue-50
-                                  hover:text-blue-700
-                                  disabled:cursor-not-allowed
-                                  disabled:opacity-40
-                                "
-                            >
-                              {t("admin.hiring.edit")}
-                            </button>
+                            {canManage&&<button type="button" onClick={()=>openEdit(item)} className="sw-button sw-button-secondary">{t('admin.common.edit')}</button>}
+                            <HiringActions item={item} onPreview={setPreviewItem} onStatus={changeHiringStatus} onDelete={confirmDelete} canManage={canManage}/>
                           </div>
                         </Td>
                       </tr>
@@ -1453,7 +1340,6 @@ function HiringManagement() {
           open={isFormOpen}
           onClose={closeForm}
           title={editingItem ? t("admin.hiring.edit_job_post") : t("admin.hiring.create_job_post")}
-          subtitle={t("admin.hiring.editor_description")}
           widthClass="max-w-4xl"
         >
           <form onSubmit={submitForm} className="space-y-6">
@@ -1577,6 +1463,74 @@ function HiringManagement() {
                       }))
                     }
                   />
+                </div>
+
+                <div className="md:col-span-2">
+                  <FieldLabel htmlFor="hiring-application-url">{t("enhance.applicationLink")}</FieldLabel>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <TextInput
+                      id="hiring-application-url"
+                      type="text"
+                      inputMode="url"
+                      dir="ltr"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={MAX_APPLICATION_URL_LENGTH}
+                      value={form.applicationUrl}
+                      onChange={(event) => {
+                        setApplicationUrlError("");
+                        setForm((prev) => ({
+                          ...prev,
+                          applicationUrl: event.target.value,
+                        }));
+                      }}
+                      onBlur={() => {
+                        const normalized = normalizeApplicationUrl(form.applicationUrl);
+                        if (normalized === null) {
+                          setApplicationUrlError(t("enhance.applicationLinkInvalid"));
+                        } else if (normalized !== form.applicationUrl) {
+                          setForm((prev) => ({ ...prev, applicationUrl: normalized }));
+                        }
+                      }}
+                      placeholder="https://jobs.example.com/apply"
+                      aria-invalid={Boolean(applicationUrlError)}
+                      aria-describedby="hiring-application-url-hint"
+                      className={`min-w-0 flex-1 ${applicationUrlError ? "border-red-300 focus:border-red-400 focus:ring-red-500/10" : ""}`}
+                    />
+
+                    {normalizeApplicationUrl(form.applicationUrl) && (
+                      <a
+                        href={normalizeApplicationUrl(form.applicationUrl)}
+                        {...externalLinkProps}
+                        className="sw-button sw-button-secondary shrink-0"
+                      >
+                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                        {t("enhance.testLink")}
+                      </a>
+                    )}
+
+                    {form.applicationUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setApplicationUrlError("");
+                          setForm((prev) => ({ ...prev, applicationUrl: "" }));
+                        }}
+                        className="sw-button sw-button-secondary shrink-0"
+                      >
+                        {t("enhance.removeLink")}
+                      </button>
+                    )}
+                  </div>
+
+                  <p
+                    id="hiring-application-url-hint"
+                    role={applicationUrlError ? "alert" : undefined}
+                    className={`mt-2 text-xs ${applicationUrlError ? "text-red-600" : "text-slate-400"}`}
+                  >
+                    {applicationUrlError || t("enhance.applicationLinkHelp")}
+                  </p>
                 </div>
               </div>
             </div>
@@ -1777,7 +1731,6 @@ function HiringManagement() {
           open={Boolean(previewItem)}
           onClose={() => setPreviewItem(null)}
           title={t("admin.hiring.job_preview")}
-          subtitle={t("admin.hiring.preview_description")}
           widthClass="max-w-5xl"
         >
           {previewItem && (
@@ -1827,6 +1780,17 @@ function HiringManagement() {
 
                   <span>{formatDate(previewItem.publishDate, lang)}</span>
                 </div>
+
+                <p className="mt-3 text-sm text-slate-600">
+                  {externalApplicationUrl(previewItem) ? (
+                    <a href={externalApplicationUrl(previewItem)} {...externalLinkProps} className="inline-flex max-w-full items-center gap-1.5 font-medium text-blue-700 hover:underline">
+                      <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t("enhance.externalApply", { host: applicationHost(externalApplicationUrl(previewItem)) })}</span>
+                    </a>
+                  ) : (
+                    t("enhance.builtInApply")
+                  )}
+                </p>
               </div>
 
               <div>

@@ -4,6 +4,8 @@ import { fetchSubject } from '@/services/analytics/analytics';
 import { useAnalyticsRange, useReport } from '@/components/dashboard/intelligence/useReport';
 import { ActivityTimeline, DataQuality, DateRange, EmptyState, ErrorState, KpiGrid, LoadingState, Panel, SimpleTable } from '@/components/dashboard/intelligence/ui';
 import { useIntelligenceCopy } from '@/lib/intelligenceCopy';
+import { PageHeader } from '@/components/dashboard/AdminUI';
+import { TimeSeriesChart, ColumnChart } from '@/components/dashboard/intelligence/Charts';
 
 function ProductPerformance({ performance }) {
   const tx = useIntelligenceCopy();
@@ -23,8 +25,8 @@ export default function SubjectIntelligence() {
   const { from, to, setRange } = useAnalyticsRange();
   const report = useReport(() => fetchSubject(type, id, { from, to }), `${type}:${id}:${from}:${to}`);
   const data = report.data;
-  return <main className="space-y-5 p-4 sm:p-6">
-    <header><p className="text-xs font-semibold uppercase text-blue-700">{tx('Subject intelligence')}</p><h1 className="text-3xl font-semibold">{data?.performance?.product || data?.performance?.title || tx(type.replace(/_/g, ' '))}</h1><p className="mt-1 text-xs text-slate-500">{id}</p></header>
+  return <section className="space-y-4">
+    <PageHeader eyebrow={tx(type.replace(/_/g, ' '))} title={data?.identity?.name || data?.identity?.title || data?.identity?.fullName || data?.identity?.candidate?.fullName || data?.identity?.requester?.fullName || data?.performance?.product || data?.performance?.title || tx(type.replace(/_/g, ' '))} description={data?.identity?.productId || data?.identity?.slug || id} />
     <DateRange from={from} to={to} setRange={setRange} />
     {report.loading && !data ? <LoadingState /> : report.error && !data ? <ErrorState retry={report.retry} /> : data && <>
       <Panel title={tx('Performance')}>{data.performance ? type === 'product' ? <ProductPerformance performance={data.performance} /> : <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(data.performance).filter(([, value]) => ['string', 'number'].includes(typeof value)).map(([key, value]) => <div key={key}><dt className="text-xs text-slate-500">{tx(key.replace(/([A-Z])/g, ' $1'))}</dt><dd className="font-semibold">{value == null ? tx('Unavailable') : tx(value)}</dd></div>)}</dl> : <EmptyState>{tx('Performance metrics are unavailable for this subject type.')}</EmptyState>}</Panel>
@@ -32,7 +34,11 @@ export default function SubjectIntelligence() {
       {data.acquisition && <Panel title={tx('Acquisition')}><SimpleTable columns={[{ key: 'channel', label: 'Channel' }, { key: 'source', label: 'Source' }, { key: 'campaign', label: 'Campaign' }, { key: 'landingPage', label: 'Landing' }, { key: 'device', label: 'Device' }, { key: 'visitors', label: 'Visitors' }]} rows={data.acquisition} /></Panel>}
       <Panel title={tx('Tracked journey')}>{data.journey?.length ? <ol className="mb-4 space-y-2 border-s-2 border-blue-100 ps-4 text-sm">{data.journey.map((row, index) => <li key={index}>{tx(row.name)} · {new Date(row.at).toLocaleString()}</li>)}</ol> : null}{data.events?.length ? <ul className="space-y-2 text-sm">{data.events.map(row => <li key={row.name} className="flex justify-between border-b py-2"><span>{tx(row.name.replace(/_/g, ' '))}</span><strong>{row.count}</strong></li>)}</ul> : <EmptyState>{tx('No tracked events in this period.')}</EmptyState>}</Panel>
       <Panel title={tx('Admin changes')}>{data.activityAvailable === false ? <EmptyState>{tx('Activity history requires the Activity Logs permission.')}</EmptyState> : <ActivityTimeline rows={data.activity} />}</Panel>
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
+        <TimeSeriesChart series={data.timeSeries} period={data.period}/>
+        <ColumnChart rows={data.events} labelKey="name" value="count" title={tx('Tracked journey')} unit={tx('Count')} period={data.period}/>
+      </div>
       <DataQuality data={data.dataQuality} />
     </>}
-  </main>;
+  </section>;
 }

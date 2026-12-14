@@ -20,6 +20,7 @@ export async function ensureCsrfToken() {
     csrfRequest = axios
       .get(`${import.meta.env.VITE_BACK_END_BASE_URL}/user/auth/csrf`, {
         withCredentials: true,
+        timeout: 15000,
       })
       .then((response) => {
         const token = response.data?.csrfToken;

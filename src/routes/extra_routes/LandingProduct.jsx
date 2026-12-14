@@ -1,1342 +1,221 @@
-import { getProduct } from "@/services/products/productServices";
-import { submitQuotation } from "@/services/quotations/quotationServices";
-import { getWilayas, getCommunes, getOffices, getShippingQuote } from "@/services/shipping/shippingServices";
-import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import {
-  Check,
-  ChevronLeft,
-  Minus,
-  Package,
-  Plus,
-  ShoppingBag,
-  Truck,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowRight, Banknote, ChevronDown, Globe2, PhoneCall, Plus, SlidersHorizontal, Truck } from 'lucide-react';
+import { PRODUCTS } from '@/configs/routes/routesConfig';
+import { useTranslation } from '@/lib/i18n';
+import ArticleMetadata from '@/components/news/ArticleMetadata';
+import { getLandingProduct } from '@/services/ecommerce';
+import { trackCustomEvent } from '@/services/analytics/analytics';
+import ProductGallery from '@/components/landing/ProductGallery';
+import ProductOptions from '@/components/landing/ProductOptions';
+import Checkout from '@/components/landing/Checkout';
+import { displayPrice, exactVariant, initialSelection, maxQuantityForSelection, optionGroups, selectOption, validQuantity } from '@/components/landing/variants';
+import '@/components/landing/landing.css';
 
-const initialFormState = {
-  fullName: "",
-  phoneNumber: "",
-  address: "",
-  wilayaCode: "",
-  communeCode: "",
-  deliveryType: "home",
-  officeCode: "",
-  quantity: 1,
-};
+// Minimal identity: the landing page is the product's only public page, so
+// it does not lead visitors into a listing of other E-commerce products.
+function ShopHeader() {
+  const { lang, setLang, t } = useTranslation();
+  return <header className="sw-header"><div className="sw-wrap sw-header-inner">
+    <Link to="/" className="sw-brand" aria-label="San Water"><img src="/logo.svg" alt="San Water" width="70" height="57" /></Link>
+    <nav aria-label={t('landing.siteNavigation')}>
+      <label className="sw-language"><Globe2 size={16} aria-hidden="true" />
+        <select aria-label={t('commerce.language')} value={lang} onChange={e => setLang(e.target.value)}>
+          <option value="fr" lang="fr">Français</option><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option>
+        </select><ChevronDown size={13} aria-hidden="true" />
+      </label>
+    </nav>
+  </div></header>;
+}
 
-export default function ProductPage() {
-  const { serialNumber } = useParams();
+function Specifications({ product, variant }) {
+  const { t } = useTranslation();
+  const rows = [
+    [t('commerce.reference'), product.productId || product.serialNumber],
+    [t('commerce.sku'), variant?.sku],
+    ...['material', 'finishes', 'dimensions', 'installation', 'applications'].map(key =>
+      [t('landing.' + key), Array.isArray(product[key]) ? product[key].join(' · ') : product[key]]),
+    ...(product.specifications || []).map(row => [row.label, row.value]),
+  ].filter(([label, value]) => label && value);
+  if (!rows.length && !product.description) return null;
+  return <details className="sw-specs">
+    <summary><SlidersHorizontal size={18} aria-hidden="true" />{t('landing.details')}<Plus size={18} aria-hidden="true" /></summary>
+    {product.description && product.description !== product.shortDescription &&
+      (product.shortDescription || product.description.length > 220) && <p>{product.description}</p>}
+    <dl>{rows.map(([label, value], i) => <div key={label + i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </details>;
+}
 
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [selectedImage, setSelectedImage] = useState("");
+// Facts that hold for every order placed here: both delivery methods are
+// offered by the shipping configuration, payment is collected on delivery
+// (order payment method COD) and staff confirm each new order by phone.
+function Assurances() {
+  const { t } = useTranslation();
+  return <ul className="sw-assurances">
+    <li><Truck size={16} aria-hidden="true" />{t('landing.assuranceDelivery')}</li>
+    <li><Banknote size={16} aria-hidden="true" />{t('landing.assurancePayment')}</li>
+    <li><PhoneCall size={16} aria-hidden="true" />{t('landing.assuranceCall')}</li>
+  </ul>;
+}
 
-  const [orderForm, setOrderForm] = useState(initialFormState);
-
-  const [submitting, setSubmitting] = useState(false);
-  const [submitMessage, setSubmitMessage] = useState("");
-  const [submitError, setSubmitError] = useState("");
-  const [wilayas, setWilayas] = useState([]);
-  const [locationsLoading, setLocationsLoading] = useState(true);
-  const [communes, setCommunes] = useState([]);
-  const [offices, setOffices] = useState([]);
-  const [quote, setQuote] = useState(null);
-  const [shippingLoading, setShippingLoading] = useState(false);
-  const [shippingError, setShippingError] = useState("");
-
+function MobileOrderBar({ amount, label, onNavigate, busy }) {
+  const { t } = useTranslation();
+  const [hide, setHide] = useState(false);
   useEffect(() => {
-    let active = true;
-    getWilayas().then(data => { if (active) setWilayas(data); })
-      .catch(() => { if (active) setShippingError("Impossible de charger les wilayas."); })
-      .finally(() => { if (active) setLocationsLoading(false); });
-    return () => { active = false; };
+    let visible = false;
+    const viewport = window.visualViewport;
+    const update = () => setHide(visible || Boolean(document.activeElement?.matches('input,textarea,select'))
+      || Boolean(viewport && window.innerHeight - viewport.height > 125));
+    const observer = typeof IntersectionObserver !== 'undefined' && new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      update();
+    }, { threshold: 0.5 });
+    const submit = document.getElementById('landing-submit');
+    if (submit && observer) observer.observe(submit);
+    // Focusout fires before the new element is focused.
+    const afterFocus = () => queueMicrotask(update);
+    document.addEventListener('focusin', update);
+    document.addEventListener('focusout', afterFocus);
+    viewport?.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect?.();
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('focusout', afterFocus);
+      viewport?.removeEventListener('resize', update);
+    };
+  }, []);
+  return <div className="sw-mobile-bar" hidden={hide}>
+    <div><small>{label}</small><strong>{amount}</strong></div>
+    <button type="button" disabled={busy} onClick={onNavigate}>{t('landing.order')}<ArrowRight size={17} /></button>
+  </div>;
+}
+
+function Product({ product, refresh }) {
+  const { t, lang } = useTranslation();
+  const variants = product.variants || [];
+  const groups = optionGroups(product);
+  const [choices, setChoices] = useState(() => initialSelection(variants));
+  const [notice, setNotice] = useState(false);
+  const [quantityText, setQuantity] = useState('1');
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [quote, setQuote] = useState(null);
+  const variant = exactVariant(groups, variants, choices);
+  const sellable = variants.some(v => v.available);
+  const selectionComplete = groups.every(({ name }) => Object.hasOwn(choices, name));
+  const unavailable = selectionComplete && !variant && sellable;
+  const max = maxQuantityForSelection(groups, variants, choices);
+  const quantity = validQuantity(quantityText, max);
+  const price = displayPrice(product, variant, choices);
+  const quoted = quote?.items?.[0]?.variantId === variant?.id && quote?.items?.[0]?.quantity === quantity ? quote : null;
+  const format = value => new Intl.NumberFormat(lang + '-DZ', { style: 'currency', currency: 'DZD', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
+  const displayed = quoted?.items?.[0]?.unitPrice ?? price.value;
+  const viewed = useRef(false);
+  const panel = useRef(null);
+  const category = product.subFamily?.slug || product.family?.slug;
+  const track = useCallback((name, context = {}) => trackCustomEvent(name, { ...context, product_id: product._id, category }), [product._id, category]);
+  useEffect(() => {
+    if (!viewed.current) { viewed.current = true; track('landing_product_viewed'); }
+  }, [track]);
+  useEffect(() => {
+    const el = panel.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => el.classList.toggle('sw-panel-fits', el.offsetHeight + 48 <= window.innerHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    setCommunes([]);
-    if (!orderForm.wilayaCode) return undefined;
-    getCommunes(orderForm.wilayaCode).then(data => { if (active) setCommunes(data); })
-      .catch(() => { if (active) setShippingError("Impossible de charger les communes."); });
-    return () => { active = false; };
-  }, [orderForm.wilayaCode]);
-
-  useEffect(() => {
-    let active = true;
-    setOffices([]);
-    if (!orderForm.wilayaCode || !orderForm.communeCode || orderForm.deliveryType !== "stopDesk") return undefined;
-    getOffices(orderForm.wilayaCode, orderForm.communeCode).then(data => { if (active) setOffices(data); })
-      .catch(() => { if (active) setShippingError("Impossible de charger les bureaux."); });
-    return () => { active = false; };
-  }, [orderForm.wilayaCode, orderForm.communeCode, orderForm.deliveryType]);
-
-  useEffect(() => {
-    async function fetchProduct() {
-      try {
-        const res = await getProduct(serialNumber);
-        setProduct(res?.data);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchProduct();
-  }, [serialNumber]);
-
-  useEffect(() => {
-    if (!product) return;
-
-    const firstImage =
-      product?.gallery?.[0] || product?.image || product?.thumbnail || "";
-
-    setSelectedImage(firstImage);
-  }, [product]);
-
-  const images = product?.gallery?.length
-    ? product.gallery
-    : [product?.image || product?.thumbnail].filter(Boolean);
-
-  const productPrice = Number(product?.prices?.productPrice || 0);
-
-  const formatPrice = (value) =>
-    new Intl.NumberFormat("fr-DZ").format(Number(value || 0));
-
-  const quantity = Math.min(1000, Math.max(1, Math.floor(Number(orderForm.quantity || 1))));
-
-  const selectedCommune = communes.find(item => item.code === orderForm.communeCode);
-  const methodAvailable = orderForm.deliveryType === "home" ? selectedCommune?.homeAvailable : selectedCommune?.stopDeskAvailable;
-  const destinationComplete = Boolean(product?._id && orderForm.wilayaCode && orderForm.communeCode && methodAvailable &&
-    (orderForm.deliveryType === "home" || orderForm.officeCode));
-  const quoteValid = Boolean(quote && quote.wilayaCode === orderForm.wilayaCode &&
-    quote.communeCode === orderForm.communeCode && quote.deliveryType === orderForm.deliveryType &&
-    quote.office?.code === (orderForm.officeCode || undefined) && quote.quantity === quantity &&
-    String(quote.product) === String(product?._id));
-  const orderSubtotal = quoteValid ? quote.subtotal : productPrice * quantity;
-  const orderShipping = quoteValid ? quote.shippingFee : null;
-  const orderTotal = quoteValid ? quote.total : null;
-
-  useEffect(() => {
-    let active = true;
-    if (!destinationComplete) { setQuote(null); setShippingLoading(false); return undefined; }
+  function choose(name, value) {
+    const next = selectOption(groups, variants, choices, name, value);
+    const exact = exactVariant(groups, variants, next);
+    setNotice(Object.keys(choices).some(key => !Object.hasOwn(next, key)));
+    setChoices(next);
     setQuote(null);
-    setShippingLoading(true);
-    setShippingError("");
-    getShippingQuote({
-      product: product._id, quantity, wilayaCode: orderForm.wilayaCode,
-      communeCode: orderForm.communeCode, deliveryType: orderForm.deliveryType,
-      ...(orderForm.deliveryType === "stopDesk" ? { officeCode: orderForm.officeCode } : {}),
-    }).then(data => { if (active) setQuote(data); })
-      .catch(error => { if (active) setShippingError(error.response?.data?.message || "Livraison indisponible pour cette destination."); })
-      .finally(() => { if (active) setShippingLoading(false); });
-    return () => { active = false; };
-  }, [destinationComplete, product?._id, quantity, orderForm.wilayaCode, orderForm.communeCode, orderForm.deliveryType, orderForm.officeCode]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setOrderForm((prev) => ({
-      ...prev,
-      [name]: name === "quantity" ? Math.min(1000, Math.max(1, Math.floor(Number(value || 1)))) : value,
-      ...(name === "wilayaCode" ? { communeCode: "", officeCode: "", address: "" } : {}),
-      ...(name === "communeCode" ? { officeCode: "", address: "", deliveryType: (() => {
-        const commune = communes.find(item => item.code === value);
-        if (!commune) return "home";
-        if (prev.deliveryType === "stopDesk" && commune.stopDeskAvailable) return "stopDesk";
-        return commune.homeAvailable ? "home" : "stopDesk";
-      })() } : {}),
-      ...(name === "deliveryType" ? { officeCode: "", address: "" } : {}),
-    }));
-    if (["wilayaCode", "communeCode", "deliveryType", "officeCode", "quantity"].includes(name)) { setQuote(null); setShippingError(""); }
-  };
-
-  const changeQuantity = (amount) => {
-    setOrderForm((prev) => ({
-      ...prev,
-      quantity: Math.min(1000, Math.max(1, Number(prev.quantity || 1) + amount)),
-    }));
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!quoteValid || shippingLoading || !destinationComplete || (orderForm.deliveryType === "home" && orderForm.address.trim().length < 5)) return;
-
-    setSubmitting(true);
-    setSubmitMessage("");
-    setSubmitError("");
-
-    try {
-      const payload = {
-        items: [
-          {
-            product: product?._id,
-            productName: product?.name || product?.productId || "Produit",
-            productSerialNumber: product?.serialNumber,
-            quantity,
-          },
-        ],
-
-        requester: {
-          fullName: orderForm.fullName.trim(),
-          phone: orderForm.phoneNumber.trim(),
-          customerType: "consumer",
-        },
-
-        delivery: {
-          wilayaCode: orderForm.wilayaCode,
-          communeCode: orderForm.communeCode,
-          deliveryType: orderForm.deliveryType,
-          expectedTariffRevision: quote.tariffRevision,
-          expectedUnitPrice: quote.unitPrice,
-          ...(orderForm.deliveryType === "home" ? { address: orderForm.address.trim() } : { officeCode: orderForm.officeCode }),
-        },
-
-        source: "landing_product_page",
-      };
-
-      await submitQuotation(payload);
-
-      setSubmitMessage("Votre commande a bien été enregistrée.");
-
-      setOrderForm(initialFormState);
-      setQuote(null);
-    } catch (error) {
-      if (error.response?.status === 409) {
-        setQuote(null);
-        setSubmitError("Le tarif ou le prix a changé. Vérifiez le nouveau total avant de réessayer.");
-        getShippingQuote({ product: product._id, quantity, wilayaCode: orderForm.wilayaCode, communeCode: orderForm.communeCode,
-          deliveryType: orderForm.deliveryType, ...(orderForm.deliveryType === "stopDesk" ? { officeCode: orderForm.officeCode } : {}) })
-          .then(setQuote).catch(() => setShippingError("Livraison indisponible pour cette destination."));
-      } else setSubmitError("Impossible de passer la commande. Veuillez réessayer.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  if (loading) {
-    return <ProductSkeleton />;
+    track('landing_variant_selected', { variantId: exact?.id, complete: Boolean(exact) });
   }
-
-  if (!product) {
-    return (
-      <div
-        className="
-          flex
-          min-h-screen
-          items-center
-          justify-center
-          bg-[#f5f5f7]
-          px-5
-          text-zinc-950
-        "
-      >
-        <div
-          className="
-            w-full
-            max-w-md
-            rounded-[28px]
-            border
-            border-black/[0.07]
-            bg-white/75
-            p-7
-            text-center
-            shadow-xs
-            backdrop-blur-2xl
-            ring-1
-            ring-inset
-            ring-white/70
-          "
-        >
-          <div
-            className="
-              mx-auto
-              flex
-              h-12
-              w-12
-              items-center
-              justify-center
-              rounded-[16px]
-              bg-black/[0.04]
-              text-zinc-500
-            "
-          >
-            <Package size={21} strokeWidth={1.7} />
-          </div>
-
-          <h2
-            className="
-              mt-4
-              text-[20px]
-              font-semibold
-              tracking-[-0.02em]
-              text-zinc-950
-            "
-          >
-            Produit introuvable
-          </h2>
-
-          <p
-            className="
-              mt-2
-              text-[14px]
-              leading-6
-              text-zinc-500
-            "
-          >
-            Ce produit n&apos;a pas pu être chargé. Vérifiez sa référence ou
-            contactez San Water.
-          </p>
-        </div>
-      </div>
-    );
+  function changeQuantity(value) {
+    setQuantity(value);
+    setQuote(null);
+    const parsed = validQuantity(value, max);
+    if (parsed && parsed !== quantity) track('landing_quantity_changed', { quantity: parsed, variantId: variant?.id });
   }
-
-  return (
-    <div
-      className="
-        relative
-        min-h-screen
-        overflow-hidden
-        bg-[#f5f5f7]
-        text-zinc-950
-        antialiased
-      "
-    >
-      {/* Ambient background */}
-      <div
-        aria-hidden="true"
-        className="
-          pointer-events-none
-          fixed
-          inset-0
-          overflow-hidden
-        "
-      >
-        <div
-          className="
-            absolute
-            -left-[15%]
-            -top-[18%]
-            h-[520px]
-            w-[520px]
-            rounded-full
-            bg-blue-200/20
-            blur-[140px]
-          "
-        />
-
-        <div
-          className="
-            absolute
-            -right-[15%]
-            top-[15%]
-            h-[460px]
-            w-[460px]
-            rounded-full
-            bg-violet-200/15
-            blur-[140px]
-          "
-        />
+  function navigate() {
+    const incomplete = document.querySelector('.sw-group[data-incomplete] input:enabled, .sw-group[data-incomplete] select:enabled');
+    const target = unavailable ? document.getElementById('sw-options-title')
+      : incomplete || (!quantity && document.getElementById('sw-quantity')) || document.getElementById('landing-checkout');
+    target?.scrollIntoView({ block: 'center' });
+    target?.focus({ preventScroll: true });
+  }
+  const title = product.name || product.productId;
+  const intro = product.shortDescription || (product.description?.length <= 220 ? product.description : '');
+  const family = product.subFamily?.name || product.family?.name;
+  return <>
+    <ArticleMetadata metadata={product.metadata} />
+    <main className="sw-wrap sw-layout">
+      <div className="sw-showroom">
+        <ProductGallery key={variant?.id ?? 'gallery'} product={product} variant={variant} />
+        <div className="sw-desktop-specs"><Specifications product={product} variant={variant} /></div>
       </div>
-
-      <main
-        className="
-          relative
-          z-10
-          mx-auto
-          w-full
-          max-w-7xl
-          px-4
-          py-6
-
-          sm:px-6
-          sm:py-8
-
-          lg:px-8
-          lg:py-10
-        "
-      >
-        {/* Breadcrumb / context */}
-        <div
-          className="
-            mb-5
-            flex
-            items-center
-            gap-1.5
-            text-[12px]
-            font-medium
-            text-zinc-400
-          "
-        >
-          <span>Catalogue</span>
-
-          <ChevronLeft size={12} className="rotate-180" />
-
-          <span className="truncate text-zinc-600">
-            {product.family?.name || "Produits San Water"}
-          </span>
+      <div ref={panel} className="sw-panel">
+        <div className="sw-intro">
+          <div className="sw-kicker"><i aria-hidden="true" />{family || [t('landing.ref'), product.productId || product.serialNumber].join(' ')}</div>
+          <h1>{title}</h1>
+          {intro && <p className="sw-description">{intro}</p>}
+          {!receipt && <div className="sw-pricing">
+            {Number.isFinite(displayed) && <p className="sw-price" aria-live="polite">
+              {price.from && <small>{t('landing.from')}</small>}<bdi key={displayed} className="sw-price-value">{format(displayed)}</bdi>
+            </p>}
+            {(variant || !sellable) && <span className={'sw-availability' + (!sellable ? ' sw-unavailable' : '')}>{t(sellable ? 'landing.available' : 'landing.soldOut')}</span>}
+          </div>}
         </div>
-
-        <div
-          className="
-            grid
-            items-start
-            gap-6
-
-            lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]
-            lg:gap-8
-          "
-        >
-          {/* ============================================================ */}
-          {/* PRODUCT MEDIA                                                */}
-          {/* ============================================================ */}
-
-          <section className="min-w-0">
-            <div
-              className="
-                relative
-                overflow-hidden
-                rounded-[30px]
-                border
-                border-black/[0.07]
-                bg-white/72
-                p-3
-                shadow-xs
-                backdrop-blur-[24px]
-                backdrop-saturate-150
-                ring-1
-                ring-inset
-                ring-white/70
-
-                sm:p-4
-              "
-            >
-              {/* subtle top highlight */}
-              <div
-                aria-hidden="true"
-                className="
-                  pointer-events-none
-                  absolute
-                  inset-x-10
-                  top-0
-                  h-px
-                  bg-gradient-to-r
-                  from-transparent
-                  via-white
-                  to-transparent
-                "
-              />
-
-              {/* Main image */}
-              <div
-                className="
-                  relative
-                  overflow-hidden
-                  rounded-[24px]
-                  bg-white
-                  aspect-square
-
-                  lg:aspect-[4/3]
-                "
-              >
-                {selectedImage ? (
-                  <img
-                    src={selectedImage}
-                    alt={product.name}
-                    className="
-                      h-full
-                      w-full
-                      object-contain
-                      object-center
-                      p-3
-
-                      sm:p-5
-                    "
-                  />
-                ) : (
-                  <div
-                    className="
-                      flex
-                      h-full
-                      items-center
-                      justify-center
-                      text-[13px]
-                      text-zinc-400
-                    "
-                  >
-                    Aucune image disponible
-                  </div>
-                )}
-              </div>
-
-              {/* Thumbnails */}
-              {images.length > 1 && (
-                <div
-                  className="
-                    mt-3
-                    flex
-                    gap-2
-                    overflow-x-auto
-                    pb-1
-                  "
-                >
-                  {images.map((image, index) => {
-                    const active = selectedImage === image;
-
-                    return (
-                      <button
-                        type="button"
-                        key={`${image}-${index}`}
-                        onClick={() => setSelectedImage(image)}
-                        aria-label={`Vue ${index + 1}`}
-                        className={`
-                            h-16
-                            w-16
-                            shrink-0
-                            overflow-hidden
-                            rounded-[14px]
-                            border
-                            bg-white
-                            p-1
-                            transition
-                            duration-200
-
-                            focus-visible:outline-none
-                            focus-visible:ring-4
-                            focus-visible:ring-black/[0.05]
-
-                            ${
-                              active
-                                ? `
-                                  border-zinc-950
-                                  ring-2
-                                  ring-black/[0.06]
-                                `
-                                : `
-                                  border-black/[0.07]
-
-                                  hover:border-black/[0.15]
-                                `
-                            }
-                          `}
-                      >
-                        <img
-                          src={image}
-                          alt=""
-                          className="
-                              h-full
-                              w-full
-                              rounded-[10px]
-                              object-cover
-                            "
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Minimal product information */}
-            <div
-              className="
-                mt-5
-                grid
-                gap-3
-
-                sm:grid-cols-2
-              "
-            >
-              <ProductInfo
-                label="Catégorie"
-                value={product.family?.name || "Accessoires"}
-              />
-
-              <ProductInfo
-                label="Référence"
-                value={product.serialNumber || "—"}
-              />
-            </div>
-          </section>
-
-          {/* ============================================================ */}
-          {/* BUYING PANEL                                                 */}
-          {/* ============================================================ */}
-
-          <aside
-            className="
-              lg:sticky
-              lg:top-6
-            "
-          >
-            <div
-              className="
-                relative
-                overflow-hidden
-                rounded-[30px]
-                border
-                border-black/[0.07]
-                bg-white/75
-                p-5
-                shadow-xs
-                backdrop-blur-[28px]
-                backdrop-saturate-150
-                ring-1
-                ring-inset
-                ring-white/75
-
-                sm:p-6
-              "
-            >
-              {/* glass highlight */}
-              <div
-                aria-hidden="true"
-                className="
-                  pointer-events-none
-                  absolute
-                  inset-x-10
-                  top-0
-                  h-px
-                  bg-gradient-to-r
-                  from-transparent
-                  via-white
-                  to-transparent
-                "
-              />
-
-              {/* Product identity */}
-              <div className="relative">
-                <p
-                  className="
-                    text-[12px]
-                    font-medium
-                    text-zinc-400
-                  "
-                >
-                  {product.family?.name || "San Water"}
-                </p>
-
-                <h1
-                  className="
-                    mt-1
-                    text-[28px]
-                    font-semibold
-                    leading-[1.12]
-                    tracking-[-0.035em]
-                    text-zinc-950
-
-                    sm:text-[32px]
-                  "
-                >
-                  {product.name}
-                </h1>
-
-                {product.description && (
-                  <p
-                    className="
-                      mt-3
-                      text-[14px]
-                      leading-6
-                      text-zinc-500
-                    "
-                  >
-                    {product.description}
-                  </p>
-                )}
-              </div>
-
-              {/* Price */}
-              <div
-                className="
-                  relative
-                  mt-5
-                  rounded-[20px]
-                  border
-                  border-black/[0.055]
-                  bg-black/[0.025]
-                  p-4
-                "
-              >
-                <p
-                  className="
-                    text-[11px]
-                    font-medium
-                    text-zinc-400
-                  "
-                >
-                  Prix
-                </p>
-
-                <div
-                  className="
-                    mt-1
-                    flex
-                    items-end
-                    justify-between
-                    gap-3
-                  "
-                >
-                  <p
-                    className="
-                      text-[28px]
-                      font-semibold
-                      tracking-[-0.035em]
-                      text-zinc-950
-                    "
-                  >
-                    {(quoteValid ? quote.unitPrice : productPrice) > 0
-                      ? `${formatPrice(quoteValid ? quote.unitPrice : productPrice)} DA`
-                      : "Sur demande"}
-                  </p>
-
-                  {quoteValid && (
-                    <div
-                      className="
-                        flex
-                        items-center
-                        gap-1.5
-                        text-[11px]
-                        text-zinc-500
-                      "
-                    >
-                      <Truck size={13} strokeWidth={1.8} />+
-                      {formatPrice(orderShipping)} DA
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Quantity */}
-              <div
-                className="
-                  relative
-                  mt-5
-                  flex
-                  items-center
-                  justify-between
-                  gap-4
-                "
-              >
-                <div>
-                  <p
-                    className="
-                      text-[13px]
-                      font-semibold
-                      text-zinc-800
-                    "
-                  >
-                    Quantité
-                  </p>
-
-                  <p
-                    className="
-                      mt-0.5
-                      text-[11px]
-                      text-zinc-400
-                    "
-                  >
-                    Choisissez le nombre d&apos;unités
-                  </p>
-                </div>
-
-                <div
-                  className="
-                    flex
-                    h-11
-                    items-center
-                    rounded-[14px]
-                    border
-                    border-black/[0.08]
-                    bg-white/80
-                    p-1
-                  "
-                >
-                  <button
-                    type="button"
-                    onClick={() => changeQuantity(-1)}
-                    disabled={quantity <= 1}
-                    className="
-                      flex
-                      h-8
-                      w-8
-                      items-center
-                      justify-center
-                      rounded-[10px]
-                      text-zinc-500
-                      transition
-
-                      hover:bg-black/[0.04]
-                      hover:text-zinc-950
-
-                      disabled:cursor-not-allowed
-                      disabled:opacity-30
-                    "
-                  >
-                    <Minus size={14} />
-                  </button>
-
-                  <input
-                    type="number"
-                    min="1"
-                    max="1000"
-                    name="quantity"
-                    value={orderForm.quantity}
-                    onChange={handleChange}
-                    className="
-                      h-8
-                      w-10
-                      appearance-none
-                      bg-transparent
-                      text-center
-                      text-[14px]
-                      font-semibold
-                      text-zinc-950
-                      outline-none
-                    "
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => changeQuantity(1)}
-                    disabled={quantity >= 1000}
-                    className="
-                      flex
-                      h-8
-                      w-8
-                      items-center
-                      justify-center
-                      rounded-[10px]
-                      text-zinc-500
-                      transition
-
-                      hover:bg-black/[0.04]
-                      hover:text-zinc-950
-                    "
-                  >
-                    <Plus size={14} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Order form */}
-              <form
-                onSubmit={handleSubmit}
-                className="
-                  relative
-                  mt-6
-                  space-y-4
-                  border-t
-                  border-black/[0.06]
-                  pt-5
-                "
-              >
-                <div
-                  className="
-                    grid
-                    gap-3
-
-                    sm:grid-cols-2
-                  "
-                >
-                  <FormField
-                    label="Nom complet"
-                    name="fullName"
-                    value={orderForm.fullName}
-                    onChange={handleChange}
-                    placeholder="Votre nom"
-                    autoComplete="name"
-                    required
-                  />
-
-                  <FormField
-                    label="Téléphone"
-                    name="phoneNumber"
-                    type="tel"
-                    value={orderForm.phoneNumber}
-                    onChange={handleChange}
-                    placeholder="0550 00 00 00"
-                    autoComplete="tel"
-                    required
-                  />
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-[12px] font-medium text-zinc-600">
-                    Wilaya
-                    <select name="wilayaCode" value={orderForm.wilayaCode} onChange={handleChange} required className="mt-2 h-12 w-full rounded-xl border border-black/[0.09] bg-white/80 px-3 text-[14px] text-zinc-950">
-                      <option value="">Choisir une wilaya</option>
-                      {wilayas.map(item => <option key={item.code} value={item.code}>{item.code} — {item.name}</option>)}
-                    </select>
-                  </label>
-                  <label className="block text-[12px] font-medium text-zinc-600">
-                    Commune
-                    <select name="communeCode" value={orderForm.communeCode} onChange={handleChange} disabled={!orderForm.wilayaCode} required className="mt-2 h-12 w-full rounded-xl border border-black/[0.09] bg-white/80 px-3 text-[14px] text-zinc-950 disabled:opacity-50">
-                      <option value="">Choisir une commune</option>
-                      {communes.filter(item => item.homeAvailable || item.stopDeskAvailable).map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
-                    </select>
-                  </label>
-                </div>
-                {locationsLoading && <p role="status" className="text-xs text-zinc-500">Chargement des destinations...</p>}
-                {!locationsLoading && !wilayas.length && !shippingError && <p role="alert" className="text-xs text-amber-700">Les tarifs de livraison ne sont pas encore configurés.</p>}
-
-                <fieldset className="space-y-2">
-                  <legend className="text-[12px] font-medium text-zinc-600">Type de livraison</legend>
-                  <div className="flex flex-wrap gap-4 text-[13px] text-zinc-700">
-                    <label className="flex items-center gap-2"><input type="radio" name="deliveryType" value="home" checked={orderForm.deliveryType === "home"} onChange={handleChange} disabled={!selectedCommune?.homeAvailable} /> À domicile</label>
-                    <label className="flex items-center gap-2"><input type="radio" name="deliveryType" value="stopDesk" checked={orderForm.deliveryType === "stopDesk"} onChange={handleChange} disabled={!selectedCommune?.stopDeskAvailable} /> Stop Desk</label>
-                  </div>
-                  {selectedCommune && !methodAvailable && <p className="text-xs text-amber-700">Cette méthode de livraison n&apos;est pas disponible ici. Choisissez une autre méthode.</p>}
-                </fieldset>
-
-                {orderForm.deliveryType === "stopDesk" ? (
-                  <label className="block text-[12px] font-medium text-zinc-600">
-                    Bureau de retrait
-                    <select name="officeCode" value={orderForm.officeCode} onChange={handleChange} disabled={!selectedCommune?.stopDeskAvailable} required className="mt-2 h-12 w-full rounded-xl border border-black/[0.09] bg-white/80 px-3 text-[14px] text-zinc-950 disabled:opacity-50">
-                      <option value="">Choisir un bureau</option>
-                      {offices.map(item => <option key={item.code} value={item.code}>{item.name}{item.address ? ` — ${item.address}` : ""}</option>)}
-                    </select>
-                  </label>
-                ) : <div className="space-y-2">
-                  <label
-                    htmlFor="order-address"
-                    className="
-                      block
-                      text-[12px]
-                      font-medium
-                      text-zinc-600
-                    "
-                  >
-                    Adresse de livraison
-                  </label>
-
-                  <textarea
-                    id="order-address"
-                    name="address"
-                    value={orderForm.address}
-                    onChange={handleChange}
-                    placeholder="Rue, bâtiment et détails de livraison..."
-                    rows={3}
-                    minLength={5}
-                    autoComplete="street-address"
-                    required
-                    className="
-                      w-full
-                      resize-none
-                      rounded-xl
-                      border
-                      border-black/[0.09]
-                      bg-white/80
-                      px-3.5
-                      py-3
-                      text-[14px]
-                      text-zinc-950
-                      outline-none
-                      transition-[border-color,background-color,box-shadow]
-                      duration-200
-                      placeholder:text-zinc-400
-
-                      hover:border-black/[0.14]
-                      hover:bg-white
-
-                      focus:border-black/20
-                      focus:bg-white
-                      focus:ring-4
-                      focus:ring-black/[0.035]
-                    "
-                  />
-                </div>}
-
-                {shippingLoading && <p role="status" className="text-xs text-zinc-500">Calcul de la livraison...</p>}
-                {shippingError && <p role="alert" className="text-xs text-red-700">{shippingError}</p>}
-
-                {/* Final summary */}
-                <div
-                  className="
-                    rounded-[18px]
-                    border
-                    border-black/[0.06]
-                    bg-black/[0.025]
-                    p-4
-                  "
-                >
-                  <PriceRow
-                    label={`${quantity} × Produit`}
-                    value={
-                      orderSubtotal > 0
-                        ? `${formatPrice(orderSubtotal)} DA`
-                        : "Sur demande"
-                    }
-                  />
-
-                  <PriceRow
-                    label="Livraison"
-                    value={
-                      quoteValid
-                        ? `${formatPrice(orderShipping)} DA`
-                        : "À confirmer"
-                    }
-                  />
-
-                  <div
-                    className="
-                      mt-3
-                      flex
-                      items-end
-                      justify-between
-                      gap-3
-                      border-t
-                      border-black/[0.06]
-                      pt-3
-                    "
-                  >
-                    <span
-                      className="
-                        text-[13px]
-                        font-semibold
-                        text-zinc-800
-                      "
-                    >
-                      Total
-                    </span>
-
-                    <span
-                      className="
-                        text-[20px]
-                        font-semibold
-                        tracking-[-0.02em]
-                        text-zinc-950
-                      "
-                    >
-                      {quoteValid
-                        ? `${formatPrice(orderTotal)} DA`
-                        : "À confirmer"}
-                    </span>
-                  </div>
-                </div>
-
-                {submitError && (
-                  <div
-                    role="alert"
-                    className="
-                      rounded-xl
-                      border
-                      border-red-200/80
-                      bg-red-50/90
-                      px-3
-                      py-2.5
-                      text-[12px]
-                      leading-5
-                      text-red-800
-                    "
-                  >
-                    {submitError}
-                  </div>
-                )}
-
-                {submitMessage && (
-                  <div
-                    role="status"
-                    className="
-                      flex
-                      items-start
-                      gap-2
-                      rounded-xl
-                      border
-                      border-emerald-200/80
-                      bg-emerald-50/80
-                      px-3
-                      py-2.5
-                      text-[12px]
-                      leading-5
-                      text-emerald-800
-                    "
-                  >
-                    <Check size={14} className="mt-0.5 shrink-0" />
-
-                    {submitMessage}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submitting || shippingLoading || !quoteValid || !destinationComplete || (orderForm.deliveryType === "home" && orderForm.address.trim().length < 5)}
-                  className="
-                    flex
-                    h-12
-                    w-full
-                    items-center
-                    justify-center
-                    gap-2
-                    rounded-xl
-                    bg-zinc-950
-                    px-5
-                    text-[14px]
-                    font-semibold
-                    text-white
-                    shadow-xs
-                    transition
-                    duration-200
-
-                    hover:bg-zinc-800
-
-                    active:scale-[0.99]
-
-                    focus-visible:outline-none
-                    focus-visible:ring-4
-                    focus-visible:ring-black/10
-
-                    disabled:cursor-not-allowed
-                    disabled:opacity-50
-                  "
-                >
-                  <ShoppingBag size={15} strokeWidth={1.8} />
-
-                  {submitting ? "Envoi en cours..." : "Commander maintenant"}
-                </button>
-
-                <p
-                  className="
-                    text-center
-                    text-[11px]
-                    leading-5
-                    text-zinc-400
-                  "
-                >
-                  Votre demande sera envoyée à l&apos;équipe San Water pour
-                  confirmation.
-                </p>
-              </form>
-            </div>
-          </aside>
-        </div>
-      </main>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Form field                                                                 */
-/* -------------------------------------------------------------------------- */
-
-function FormField({ label, ...props }) {
-  return (
-    <div className="space-y-2">
-      <label
-        htmlFor={`order-${props.name}`}
-        className="
-          block
-          text-[12px]
-          font-medium
-          text-zinc-600
-        "
-      >
-        {label}
-      </label>
-
-      <input
-        id={`order-${props.name}`}
-        {...props}
-        className="
-          h-11
-          w-full
-          rounded-xl
-          border
-          border-black/[0.09]
-          bg-white/80
-          px-3.5
-          text-[14px]
-          text-zinc-950
-          outline-none
-          transition-[border-color,background-color,box-shadow]
-          duration-200
-          placeholder:text-zinc-400
-
-          hover:border-black/[0.14]
-          hover:bg-white
-
-          focus:border-black/20
-          focus:bg-white
-          focus:ring-4
-          focus:ring-black/[0.035]
-        "
-      />
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Product metadata                                                           */
-/* -------------------------------------------------------------------------- */
-
-function ProductInfo({ label, value }) {
-  return (
-    <div
-      className="
-        rounded-[18px]
-        border
-        border-black/[0.06]
-        bg-white/55
-        px-4
-        py-3.5
-        backdrop-blur-xl
-      "
-    >
-      <p
-        className="
-          text-[11px]
-          font-medium
-          text-zinc-400
-        "
-      >
-        {label}
-      </p>
-
-      <p
-        className="
-          mt-1
-          truncate
-          text-[13px]
-          font-medium
-          text-zinc-800
-        "
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Price row                                                                  */
-/* -------------------------------------------------------------------------- */
-
-function PriceRow({ label, value }) {
-  return (
-    <div
-      className="
-        flex
-        items-center
-        justify-between
-        gap-4
-        py-1
-      "
-    >
-      <span
-        className="
-          text-[12px]
-          text-zinc-500
-        "
-      >
-        {label}
-      </span>
-
-      <span
-        className="
-          text-[12px]
-          font-medium
-          text-zinc-800
-        "
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Loading skeleton                                                           */
-/* -------------------------------------------------------------------------- */
-
-function ProductSkeleton() {
-  return (
-    <div
-      className="
-        min-h-screen
-        bg-[#f5f5f7]
-        text-zinc-950
-      "
-    >
-      <div
-        className="
-          mx-auto
-          max-w-7xl
-          animate-pulse
-          px-4
-          py-8
-
-          sm:px-6
-          lg:px-8
-        "
-      >
-        <div className="mb-6 h-4 w-40 rounded bg-zinc-200/70" />
-
-        <div
-          className="
-            grid
-            gap-6
-
-            lg:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]
-            lg:gap-8
-          "
-        >
-          <div>
-            <div
-              className="
-                rounded-[30px]
-                border
-                border-black/[0.05]
-                bg-white/60
-                p-4
-              "
-            >
-              <div
-                className="
-                  aspect-[4/3]
-                  rounded-[24px]
-                  bg-zinc-200/65
-                "
-              />
-
-              <div className="mt-3 flex gap-2">
-                <div className="h-16 w-16 rounded-[14px] bg-zinc-200/70" />
-                <div className="h-16 w-16 rounded-[14px] bg-zinc-200/70" />
-                <div className="h-16 w-16 rounded-[14px] bg-zinc-200/70" />
-              </div>
-            </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="h-[68px] rounded-[18px] bg-white/70" />
-              <div className="h-[68px] rounded-[18px] bg-white/70" />
-            </div>
-          </div>
-
-          <div
-            className="
-              rounded-[30px]
-              border
-              border-black/[0.05]
-              bg-white/65
-              p-6
-            "
-          >
-            <div className="h-3 w-24 rounded bg-zinc-200" />
-
-            <div className="mt-3 h-9 w-3/4 rounded bg-zinc-200" />
-
-            <div className="mt-3 h-4 w-full rounded bg-zinc-100" />
-            <div className="mt-2 h-4 w-4/5 rounded bg-zinc-100" />
-
-            <div className="mt-6 h-24 rounded-[20px] bg-zinc-100" />
-
-            <div className="mt-6 h-11 rounded-xl bg-zinc-100" />
-            <div className="mt-3 h-11 rounded-xl bg-zinc-100" />
-            <div className="mt-3 h-20 rounded-xl bg-zinc-100" />
-
-            <div className="mt-5 h-12 rounded-xl bg-zinc-900/80" />
-          </div>
-        </div>
+        {sellable && !receipt && <Assurances />}
+        {sellable && !receipt && <ProductOptions groups={groups} variants={variants} choices={choices} onSelect={choose}
+          quantityText={quantityText} quantity={quantity} onQuantity={changeQuantity} max={max} busy={busy} notice={notice} unavailable={unavailable} />}
+        <Checkout product={product} variant={variant} quantity={quantity} onBusyChange={setBusy}
+          onSuccess={setReceipt} onQuoteChange={setQuote} onAvailabilityChange={refresh} track={track} />
+        {!sellable && !receipt && <Link to={PRODUCTS} className="sw-text-link">{t('landing.visitCatalog')}<ArrowRight size={16} aria-hidden="true" /></Link>}
       </div>
-    </div>
-  );
+      <div className="sw-mobile-specs"><Specifications product={product} variant={variant} /></div>
+    </main>
+    {sellable && !receipt && <MobileOrderBar busy={busy} onNavigate={navigate}
+      amount={quoted ? format(quoted.financials.total) : Number.isFinite(displayed) ? format(displayed) : title}
+      label={t(quoted ? 'commerce.total' : price.from ? 'landing.from' : 'landing.unitPrice')} />}
+  </>;
+}
+
+function ProductResource({ serialNumber }) {
+  const { t } = useTranslation();
+  const [state, setState] = useState({});
+  const [version, setVersion] = useState(0);
+  const refresh = useCallback(() => setVersion(v => v + 1), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    getLandingProduct(serialNumber, controller.signal).then(product => {
+      if (!controller.signal.aborted) setState({ product });
+    }).catch(error => {
+      if (!controller.signal.aborted) setState(previous => {
+        const status = error.response?.status ?? error.status;
+        // Preserve a filled checkout when a background stock refresh is interrupted.
+        return previous.product && status !== 404 ? previous : { error: true, missing: status === 404 };
+      });
+    });
+    return () => controller.abort();
+  }, [serialNumber, version]);
+  if (state.product) return <Product key={state.product._id} product={state.product} refresh={refresh} />;
+  if (state.error) return <main className="sw-wrap sw-state">
+    <h1>{t(state.missing ? 'landing.missing' : 'landing.network')}</h1>
+    {state.missing && <p>{t('landing.missingHelp')}</p>}
+    {!state.missing && <button onClick={() => { setState({}); refresh(); }}>{t('landing.retry')}</button>}
+    <Link className="sw-text-link" to={PRODUCTS}>{t('landing.visitCatalog')}<ArrowRight size={16} aria-hidden="true" /></Link>
+  </main>;
+  return <main className="sw-wrap sw-layout sw-loading" aria-busy="true" aria-label={t('commerce.loading')}>
+    <div className="sw-stage" /><div className="sw-skeleton-lines"><i /><i /><i /></div>
+  </main>;
+}
+
+export default function LandingProduct() {
+  const { serialNumber } = useParams();
+  return <div className="sw-landing"><ShopHeader /><ProductResource key={serialNumber} serialNumber={serialNumber} /></div>;
 }

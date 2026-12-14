@@ -1,8 +1,9 @@
 import { useTranslation } from "@/lib/i18n";
-import { Copy, Check, MoreHorizontal } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "..";
 import { useNavigate } from "react-router-dom";
+import LandingProductLinkBuilder from "./LandingProductLinkBuilder";
 
 export default function ProductCard({
   product,
@@ -13,12 +14,13 @@ export default function ProductCard({
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Landing URLs come only from the guided builder (configured public
+  // origin, encoded serial number, campaign tags).
+  const [linkBuilder, setLinkBuilder] = useState(false);
 
   const imageUrl = product.gallery?.[0] || "/api/placeholder/400/320";
-
-  const productUrl = `https://sanwater-dz.com/products/landing_product/${product?.serialNumber}`;
+  const editPath = `edit?serialNumber=${encodeURIComponent(product.serialNumber)}`;
 
   const isActive = Boolean(product.isActive);
 
@@ -36,24 +38,16 @@ export default function ProductCard({
     onDelete?.(product.serialNumber);
   };
 
-  const handleCopyLink = async (event) => {
+  const handleLandingLink = (event) => {
     event.stopPropagation();
 
-    try {
-      await navigator.clipboard.writeText(productUrl);
+    setMenuOpen(false);
 
-      setCopied(true);
-
-      window.setTimeout(() => {
-        setCopied(false);
-      }, 1800);
-    } catch {
-      // Clipboard may be unavailable.
-    }
+    setLinkBuilder(true);
   };
 
   const handleOpen = () => {
-    navigate(`edit?serialNumber=${product.serialNumber}`);
+    navigate(editPath);
   };
 
   return (
@@ -228,13 +222,29 @@ export default function ProductCard({
               {product.serialNumber || "—"}
             </span>
           </div>
+
+          <div className="flex items-center justify-between gap-4 px-3.5 py-3">
+            <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">
+              {t("admin.products.price")}
+            </span>
+
+            <span className="max-w-[55%] truncate text-xs font-semibold text-slate-900">
+              {product.prices?.productPrice != null
+                ? new Intl.NumberFormat(undefined, {
+                    style: "currency",
+                    currency: "DZD",
+                    maximumFractionDigits: 0,
+                  }).format(product.prices.productPrice)
+                : "—"}
+            </span>
+          </div>
         </div>
 
         {/* =================================================
             ACTIONS
         ================================================= */}
 
-        <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
+        <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
           {/* Visibility */}
           <Button
             type="button"
@@ -279,36 +289,6 @@ export default function ProductCard({
             {isActive ? t("admin.products.hide_product") : t("admin.products.show_product")}
           </Button>
 
-          {/* Copy */}
-          <Button
-            type="button"
-            onClick={handleCopyLink}
-            title={t("admin.products.copy_product_link")}
-            aria-label={t("admin.products.copy_product_link")}
-            className="
-              grid
-              h-10
-              w-10
-              place-items-center
-              rounded-xl
-              border
-              border-slate-200
-              bg-white
-              p-0
-              text-slate-500
-              transition
-              hover:border-blue-100
-              hover:bg-blue-50
-              hover:text-blue-600
-            "
-          >
-            {copied ? (
-              <Check className="h-4 w-4" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
-          </Button>
-
           {/* Menu */}
           <div className="relative">
             <Button
@@ -351,7 +331,8 @@ export default function ProductCard({
                     bottom-12
                     end-0
                     z-20
-                    w-36
+                    w-60
+                    max-w-[80vw]
                     overflow-hidden
                     rounded-2xl
                     border
@@ -369,6 +350,7 @@ export default function ProductCard({
                       flex
                       w-full
                       items-center
+                      gap-2
                       rounded-xl
                       px-3
                       py-2.5
@@ -381,7 +363,32 @@ export default function ProductCard({
                       hover:text-blue-700
                     "
                   >
+                    <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {t("admin.products.edit_product")}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleLandingLink}
+                    className="
+                      flex
+                      w-full
+                      items-center
+                      gap-2
+                      rounded-xl
+                      px-3
+                      py-2.5
+                      text-start
+                      text-xs
+                      font-medium
+                      text-slate-700
+                      transition
+                      hover:bg-blue-50
+                      hover:text-blue-700
+                    "
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {t("landingLinks.menu")}
                   </button>
 
                   <button
@@ -392,6 +399,7 @@ export default function ProductCard({
                       flex
                       w-full
                       items-center
+                      gap-2
                       rounded-xl
                       px-3
                       py-2.5
@@ -405,6 +413,7 @@ export default function ProductCard({
                       disabled:opacity-40
                     "
                   >
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {t("admin.products.delete_product_action")}
                   </button>
                 </div>
@@ -416,6 +425,14 @@ export default function ProductCard({
         <p className="mt-2 text-center text-[9px] font-medium uppercase tracking-[0.12em] text-slate-400">
           {t("admin.products.select_product_to_edit")}
         </p>
+
+        {linkBuilder && (
+          <LandingProductLinkBuilder
+            product={product}
+            editTo={canManage ? editPath : null}
+            onClose={() => setLinkBuilder(false)}
+          />
+        )}
       </div>
     </article>
   );

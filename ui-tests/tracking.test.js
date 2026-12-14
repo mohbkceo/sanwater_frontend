@@ -13,4 +13,29 @@ describe('public analytics tracking', () => {
     expect(payload.relatedProductId).toBe('507f1f77bcf86cd799439012');
     expect(fetchMock.mock.calls[0][1].credentials).toBe('include');
   });
+
+  it('records landing funnel context and omits customer-entered fields', () => {
+    const fetchMock = vi.fn().mockResolvedValue({});
+    vi.stubGlobal('fetch', fetchMock);
+    trackCustomEvent('landing_checkout_attempted', {
+      product_id: '507f1f77bcf86cd799439011',
+      variantId: 'black-small',
+      quantity: 2,
+      deliveryType: 'home',
+      errorCategory: 'stale',
+      name: 'Private buyer',
+      phone: '+213555000000',
+      address: 'Private address',
+    });
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(payload.subject).toEqual({ type: 'product', id: '507f1f77bcf86cd799439011' });
+    expect(payload.properties).toMatchObject({
+      productId: '507f1f77bcf86cd799439011',
+      variantId: 'black-small',
+      quantity: 2,
+      deliveryType: 'home',
+      errorCategory: 'stale',
+    });
+    expect(JSON.stringify(payload)).not.toMatch(/Private buyer|555000000|Private address/);
+  });
 });

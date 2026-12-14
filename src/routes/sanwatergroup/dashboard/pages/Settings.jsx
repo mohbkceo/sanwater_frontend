@@ -1,96 +1,35 @@
-import React from "react";
-import { Users } from "lucide-react";
-import { SANWATERGROUPROUTES } from "@/configs/routes/routesConfig";
 import { usePermissions } from "@/hooks/usePermissions";
+import { Link } from 'react-router-dom';
+import { ChevronRight, History, Settings2, ShieldCheck, UserRound, UserRoundPlus } from 'lucide-react';
+import { PageHeader } from '@/components/dashboard/AdminUI';
+import { SANWATERGROUPROUTES as routes, commerceRoutes } from "@/configs/routes/routesConfig";
 import { PERMISSIONS } from "@/configs/permissions";
 import { useTranslation } from "@/lib/i18n";
 
-
-
-function Settings() {
-  const { can } = usePermissions();
+export default function Settings() {
   const { t } = useTranslation();
-
-  const settingsContents = [
-    {
-      id: 1,
-      label: t("admin.settings.managing_admins"),
-      path: SANWATERGROUPROUTES.settings.children.manage_users.subPath,
-      description: t("admin.settings.managing_admins_description"),
-      icon: Users,
-      permission: PERMISSIONS.USERS.VIEW,
-    },
-    {
-      id: 2,
-      label: t("admin.settings.add_users"),
-      // Creating an admin account now runs through the caller's own
-      // authenticated session (see routes/sanwatergroup/main.jsx) rather
-      // than the old "?auth_key=" invite-link workaround.
-      path: SANWATERGROUPROUTES.auth.register.fullPath,
-      description: t("admin.settings.add_users_description"),
-      icon: Users,
-      permission: PERMISSIONS.USERS.CREATE,
-    },
+  const { can } = usePermissions();
+  const groups = [
+    ['design.account', 'design.accountDescription', [[UserRound, 'admin.nav.profile', 'design.profileDescription', routes.profile.fullPath]]],
+    ['design.administration', 'design.administrationDescription', [
+      [ShieldCheck, 'admin.settings.managing_admins', 'design.adminsDescription', routes.settings.children.manage_users.fullPath, PERMISSIONS.USERS.VIEW],
+      ...(!can(PERMISSIONS.USERS.VIEW) ? [[UserRoundPlus, 'admin.settings.add_users', 'design.adminsDescription', routes.auth.register.fullPath, PERMISSIONS.USERS.CREATE]] : []),
+      [History, 'admin.nav.activity_logs', 'design.logsDescription', routes.logs.list.fullPath, PERMISSIONS.LOGS.VIEW],
+    ]],
+    ['commerce.ecommerce', 'design.commerceDescription', [[Settings2, 'commerce.settings', 'design.commerceSettingsDescription', commerceRoutes.settings, PERMISSIONS.ECOMMERCE.VIEW]]],
   ];
-
-  const filteredContents = settingsContents.filter((item) => {
-    if (item.permission && !can(item.permission)) {
-      return false;
-    }
-
-    return true;
-  });
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4 md:p-8">
-      <div className="mx-auto max-w-5xl">
-        
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-slate-900 md:text-3xl">
-            {t("admin.settings.title")}
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-600 md:text-base">
-            {t("admin.settings.description")}
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredContents.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <a
-                key={item.id}
-                href={item.path}
-                className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-lg"
-              >
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-white transition-transform duration-300 group-hover:scale-105">
-                  <Icon size={22} />
-                </div>
-
-                <div className="mt-5">
-                  <h2 className="text-lg font-semibold text-slate-900">
-                    {item.label}
-                  </h2>
-
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    {item.description}
-                  </p>
-                </div>
-
-                <div className="mt-5 h-px w-full bg-slate-100" />
-
-                <div className="mt-4 text-sm font-medium text-slate-700 transition-colors group-hover:text-slate-950">
-                  {t("admin.settings.open_section")}
-                </div>
-              </a>
-            );
-          })}
-        </div>
-      </div>
-    </div>
+    <section>
+      <PageHeader eyebrow={t('design.administration')} title={t('admin.settings.title')} description={t('design.settingsDescription')} />
+      <div className="sw-settings">{groups.map(([title, description, links]) => {
+        const allowed = links.filter(([, , , , permission]) => !permission || can(permission));
+        return allowed.length > 0 && <SettingGroup key={title} title={t(title)} description={t(description)} links={allowed} t={t} />;
+      })}</div>
+    </section>
   );
 }
 
-export default Settings;
+function SettingGroup({ title, description, links, t }) {
+  return <><div className="sw-settings-category"><h2>{title}</h2><p>{description}</p></div>
+    <div className="sw-settings-links">{links.map(([Icon, label, detail, to]) => <Link key={to} to={to} className="sw-settings-link"><Icon aria-hidden="true" /><div><strong>{t(label)}</strong><p>{t(detail)}</p></div><ChevronRight className="rtl:rotate-180" aria-hidden="true" /></Link>)}</div></>;
+}

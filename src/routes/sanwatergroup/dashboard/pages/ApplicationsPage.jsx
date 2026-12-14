@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { contentAPI } from '@/services/baseAPIs';
 import { PERMISSIONS } from '@/configs/permissions';
 import { SANWATERGROUPROUTES } from '@/configs/routes/routesConfig';
@@ -59,11 +59,15 @@ function ApplicationDetail({ id, onUpdated }) {
 
 export default function ApplicationsPage() {
   const tx = useIntelligenceCopy();
+  const [params, setParams] = useSearchParams();
+  const hiringId = params.get('hiringId') || '';
   const [version, setVersion] = useState(0);
-  const [page, setPage] = useState(1);
-  const [stage, setStage] = useState('');
+  const page = Math.max(1, parseInt(params.get('page'),10)||1);
+  const stage = params.get('stage') || '';
+  const setPage = update => setParams(current=>{const next=new URLSearchParams(current);next.set('page',String(typeof update==='function'?update(page):update));return next;});
+  const setStage = value => setParams(current=>{const next=new URLSearchParams(current);next.delete('page');value?next.set('stage',value):next.delete('stage');return next;});
   const [selectedId, setSelectedId] = useState('');
-  const report = useReport(async () => (await contentAPI.get('/applications', { params: { page, stage } })).data.data, `${version}:${page}:${stage}`);
+  const report = useReport(async () => (await contentAPI.get('/applications', { params: { page, stage, ...(hiringId?{hiringId}:{}) } })).data.data, `${version}:${page}:${stage}:${hiringId}`);
   const rows = report.data?.rows?.map(row => ({ ...row, candidateName: row.candidate?.fullName, position: row.hiringId?.title || tx('Position unavailable') }));
-  return <main className="space-y-5 p-4 sm:p-6"><header><h1 className="text-3xl font-semibold">{tx('Applications')}</h1><p className="mt-2 text-sm text-slate-500">{tx('Submitted candidates and hiring stages')}</p></header><div className="grid items-start gap-5 xl:grid-cols-2"><Panel title={tx('Pipeline')} action={<select aria-label={tx('Filter by stage')} value={stage} onChange={event => { setStage(event.target.value); setPage(1); }} className="rounded-lg border p-2 text-sm"><option value="">{tx('All stages')}</option>{stages.map(value => <option key={value} value={value}>{tx(value)}</option>)}</select>}>{report.loading && !report.data ? <LoadingState /> : report.error && !report.data ? <ErrorState retry={report.retry} /> : <><SimpleTable rows={rows} columns={[{ key: 'candidateName', label: 'Candidate' }, { key: 'position', label: 'Position' }, { key: 'createdAt', label: 'Applied', render: row => date(row.createdAt) }, { key: 'stage', label: 'Stage' }, { key: 'action', label: '', render: row => <button type="button" onClick={() => setSelectedId(row._id)} className="font-semibold text-blue-700 underline">{tx('Inspect')}</button> }]} /><div className="mt-3 flex gap-3 text-sm"><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>{tx('Previous')}</button><span>{tx('Page')} {page}</span><button type="button" disabled={page * 20 >= (report.data?.total || 0)} onClick={() => setPage(value => value + 1)}>{tx('Next')}</button></div></>}</Panel>{selectedId && <ApplicationDetail key={selectedId} id={selectedId} onUpdated={() => setVersion(value => value + 1)} />}</div></main>;
+  return <main className="space-y-5 p-4 sm:p-6"><header><h1 className="text-3xl font-semibold">{tx('Applications')}</h1></header><div className="grid items-start gap-5 xl:grid-cols-2"><Panel title={tx('Pipeline')} action={<select aria-label={tx('Filter by stage')} value={stage} onChange={event => { setStage(event.target.value); }} className="rounded-lg border p-2 text-sm"><option value="">{tx('All stages')}</option>{stages.map(value => <option key={value} value={value}>{tx(value)}</option>)}</select>}>{report.loading && !report.data ? <LoadingState /> : report.error && !report.data ? <ErrorState retry={report.retry} /> : <><SimpleTable rows={rows} columns={[{ key: 'candidateName', label: 'Candidate' }, { key: 'position', label: 'Position' }, { key: 'createdAt', label: 'Applied', render: row => date(row.createdAt) }, { key: 'stage', label: 'Stage' }, { key: 'action', label: '', render: row => <button type="button" onClick={() => setSelectedId(row._id)} className="font-semibold text-blue-700 underline">{tx('Inspect')}</button> }]} /><div className="mt-3 flex gap-3 text-sm"><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>{tx('Previous')}</button><span>{tx('Page')} {page}</span><button type="button" disabled={page * 20 >= (report.data?.total || 0)} onClick={() => setPage(value => value + 1)}>{tx('Next')}</button></div></>}</Panel>{selectedId && <ApplicationDetail key={selectedId} id={selectedId} onUpdated={() => setVersion(value => value + 1)} />}</div></main>;
 }

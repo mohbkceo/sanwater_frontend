@@ -1,0 +1,121 @@
+[
+  {
+    "language": "en",
+    "device": "desktop",
+    "width": 1440,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "language": "en",
+    "device": "tablet",
+    "width": 768,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "language": "en",
+    "device": "mobile",
+    "width": 390,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "language": "fr",
+    "device": "desktop",
+    "width": 1440,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "language": "fr",
+    "device": "tablet",
+    "width": 768,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "language": "fr",
+    "device": "mobile",
+    "width": 390,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "language": "ar",
+    "device": "desktop",
+    "width": 1440,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "language": "ar",
+    "device": "tablet",
+    "width": 768,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "language": "ar",
+    "device": "mobile",
+    "width": 390,
+    "overflow": {
+      "document": false,
+      "editor": false
+    },
+    "keyboardFocus": true,
+    "runtimeErrors": []
+  },
+  {
+    "screen": "list",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "screen": "families",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "screen": "shipping",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "screen": "analytics",
+    "width": 390,
+    "overflow": false
+  }
+]

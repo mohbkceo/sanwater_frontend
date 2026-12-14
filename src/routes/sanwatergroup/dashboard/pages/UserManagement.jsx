@@ -1,14 +1,17 @@
 import { useTranslation } from "@/lib/i18n";
+import { PageHeader } from '@/components/dashboard/AdminUI';
 import { useIntelligenceCopy } from "@/lib/intelligenceCopy";
 import React, { useEffect, useState } from 'react';
 import { userAPI } from '@/services/baseAPIs';
-import { Header } from '@/components';
+import { Link } from 'react-router-dom';
+import { SANWATERGROUPROUTES as routes } from '@/configs/routes/routesConfig';
 import { PERMISSIONS, ROLES } from '@/configs/permissions';
 import { usePermissions } from '@/hooks/usePermissions';
-import { Shield, Trash2, Loader2, RefreshCw, KeyRound, X, Lock } from 'lucide-react';
+import { Trash2, Loader2, RefreshCw, KeyRound, X, Lock } from 'lucide-react';
 
 // Permission groups displayed in the permission editor modal
 const PERMISSION_GROUPS = [
+  { labelKey: 'commerce.ecommerce', permissions: Object.entries(PERMISSIONS.ECOMMERCE).map(([key, value]) => ({ value, labelKey: `commerce.permission_${key.toLowerCase()}` })) },
   {
     labelKey: 'admin.users.permission_group_analytics',
     permissions: [
@@ -91,7 +94,7 @@ function PermissionEditorModal({ user, onClose, onSave, saving }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white">
+        <div className="flex items-center justify-end px-4 py-2 border-b border-gray-100 sticky top-0 bg-white">
           <div className="flex items-center gap-2 font-medium text-gray-800">
             <KeyRound size={18} />
             <span>{t("admin.users.permissions")} {user.fullName || user.email}</span>
@@ -114,7 +117,7 @@ function PermissionEditorModal({ user, onClose, onSave, saving }) {
                       onChange={() => togglePermission(perm.value)}
                       className="rounded border-gray-300"
                     />
-                    {perm.labelKey.startsWith('admin.') ? t(perm.labelKey) : perm.value}
+                    {/^(admin|commerce)\./.test(perm.labelKey) ? t(perm.labelKey) : perm.value}
                   </label>
                 ))}
               </div>
@@ -158,6 +161,7 @@ function UserManagement() {
   const [editingUser, setEditingUser] = useState(null);
   const [savingPermissions, setSavingPermissions] = useState(false);
 
+  const canCreate = can(PERMISSIONS.USERS.CREATE);
   const canDelete = can(PERMISSIONS.USERS.DELETE);
   const canManagePermissions = can(PERMISSIONS.USERS.MANAGE_PERMISSIONS);
 
@@ -219,15 +223,12 @@ function UserManagement() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Header title={t("admin.users.user_permission_management")} />
+      <PageHeader eyebrow={t('design.administration')} title={t('admin.users.user_permission_management')} action={canCreate && <Link to={routes.auth.register.fullPath} className="sw-button sw-button-primary">
+          {t("admin.settings.add_users")}
+        </Link>} />
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <div className="flex items-center gap-2 text-gray-700 font-medium">
-            <Shield size={18} />
-            <span>{t("admin.users.users")}</span>
-          </div>
-
           <button
             onClick={fetchUsers}
             disabled={refreshing}

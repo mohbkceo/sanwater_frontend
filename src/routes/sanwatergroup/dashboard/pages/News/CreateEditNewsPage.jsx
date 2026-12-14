@@ -1,5 +1,7 @@
 import { useTranslation } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
+import useAdminNavigationGuard from '@/hooks/useAdminNavigationGuard';
+import { ErrorState } from '@/components/dashboard/intelligence/ui';
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ChevronLeft,
@@ -48,9 +50,6 @@ const EMPTY = {
   tags: [],
   status: "draft",
   publishedAt: "",
-  seoTitle: "",
-  seoDescription: "",
-  canonicalUrl: "",
   isFeatured: false,
   relatedProducts: [],
 };
@@ -62,9 +61,6 @@ const AUTOSAVE_FIELDS = [
   "coverImage",
   "category",
   "tags",
-  "seoTitle",
-  "seoDescription",
-  "canonicalUrl",
   "isFeatured",
   "relatedProducts",
 ];
@@ -90,7 +86,6 @@ const algiersDateTimeToIso = (value) =>
 
 export default function CreateEditNewsPage() {
   const { lang, t } = useTranslation();
-  const sampleCanonicalUrl = `${window.location.origin}/news/generated-slug`;
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -102,9 +97,12 @@ export default function CreateEditNewsPage() {
       : "",
   }));
   const [loading, setLoading] = useState(Boolean(id));
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [publicationDirty, setPublicationDirty] = useState(false);
+  useAdminNavigationGuard(dirty || publicationDirty, t('design.leaveUnsaved'));
   const [saveState, setSaveState] = useState("saved");
   const [autosaveTick, setAutosaveTick] = useState(0);
   const [lastSavedAt, setLastSavedAt] = useState(null);
@@ -124,12 +122,15 @@ export default function CreateEditNewsPage() {
   const contentVersionRef = useRef(0);
   const savedContentVersionRef = useRef(0);
   const recordIdRef = useRef(id || null);
+  const translate = useRef(t);
+  translate.current = t;
   const listPath = SANWATERGROUPROUTES.content.children.news.fullPath;
 
   useEffect(() => {
     if (!id) return;
     let active = true;
     setLoading(true);
+    setLoadError(false);
     getAdminNewsArticleById(id)
       .then((response) => {
         if (!active) return;
@@ -151,19 +152,19 @@ export default function CreateEditNewsPage() {
         setDirty(false);
         setPublicationDirty(false);
       })
-      .catch(() => toast.error(t("admin.news.failed_to_load_article")))
+      .catch(() => { if (active) { setLoadError(true); toast.error(translate.current("admin.news.failed_to_load_article")); } })
       .finally(() => active && setLoading(false));
     return () => {
       active = false;
     };
-  }, [id, t]);
+  }, [id, loadAttempt]);
   useEffect(() => {
     getProducts({ max: 100, sortBy: "name", sortOrder: "asc" })
       .then((result) => setProducts(result?.data?.products || []))
       .catch(() => {});
   }, []);
   useEffect(() => {
-    if (recordId)
+    if (recordId && !saving)
       getNewsRevisions(recordId)
         .then((result) => setRevisions(result?.data || []))
         .catch(() => {});
@@ -225,7 +226,7 @@ export default function CreateEditNewsPage() {
           if (newId) {
             recordIdRef.current = newId;
             setRecordId(newId);
-            window.history.replaceState(window.history.state, "", `${listPath}/edit/${newId}`);
+            window.history.replaceState(window.history.state, "", `${listPath}/edit/${newId}?${searchParams}`);
           }
         }
         savedContentVersionRef.current = Math.max(savedContentVersionRef.current, contentVersion);
@@ -255,6 +256,7 @@ export default function CreateEditNewsPage() {
     recordId,
     saving,
     listPath,
+    searchParams,
   ]);
 
   function setField(name, value) {
@@ -302,7 +304,7 @@ export default function CreateEditNewsPage() {
       if (article?._id) {
         recordIdRef.current = article._id;
         setRecordId(article._id);
-        if (wasNew) window.history.replaceState(window.history.state, "", `${listPath}/edit/${article._id}`);
+        if (wasNew) window.history.replaceState(window.history.state, "", `${listPath}/edit/${article._id}?${searchParams}`);
       }
       if (editVersionRef.current === editVersion) {
         setDirty(false);
@@ -414,13 +416,20 @@ export default function CreateEditNewsPage() {
       </div>
     );
 
+  if (loadError) return <ErrorState retry={() => setLoadAttempt(value => value + 1)} />;
   return (
-    <div className="min-h-screen bg-[#f6f9ff] px-4 py-6 sm:px-6">
+      <div className="min-w-0">
       <div className="mx-auto max-w-7xl">
-        <header className="sticky top-0 z-20 mb-5 flex flex-col gap-4 rounded-[26px] border border-blue-100 bg-white/85 p-4 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+        <header className="sticky top-0 z-20 mb-5 flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => navigate(listPath)}
+              aria-label={t('design.back',{page:t('admin.news.news_management')})}
+              onClick={() => {
+                const filters = new URLSearchParams(searchParams);
+                filters.delete('schedule');
+                if ((dirty || publicationDirty) && !window.confirm(t('admin.products.discard_changes'))) return;
+                navigate({ pathname: listPath, search: filters.toString() });
+              }}
               className="rounded-full border p-2"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -458,8 +467,8 @@ export default function CreateEditNewsPage() {
             </button>
           </div>
         </header>
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <main className="space-y-5">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <section className="space-y-5">
             <Card title={t("admin.news.article")}>
               <Input label={t("admin.news.title")}>
                 <input
@@ -468,164 +477,6 @@ export default function CreateEditNewsPage() {
                   maxLength={200}
                 />
               </Input>
-              <Input label={t("admin.news.excerpt")}>
-                <textarea
-                  value={form.excerpt || ""}
-                  onChange={(e) => setField("excerpt", e.target.value)}
-                  maxLength={600}
-                  rows="3"
-                />
-              </Input>
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase text-slate-500">
-                  {t("admin.news.content")}
-                </label>
-                <RichTextEditor
-                  value={form.content}
-                  onChange={(value) => setField("content", value)}
-                  disabled={saving}
-                  saveState={saveState}
-                  inlineProducts={inlineProducts}
-                  onProductSelected={(product) => product && setInlineProducts((current) => [...current.filter((item) => item._id !== product._id), product])}
-                />
-              </div>
-            </Card>
-            <Card title={t("admin.news.related_products")}>
-              <input
-                value={productSearch}
-                onChange={(e) => setProductSearch(e.target.value)}
-                placeholder={t("admin.news.search_products")}
-                className="w-full rounded-2xl border p-3"
-              />
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {visibleProducts.map((product) => (
-                  <label
-                    key={product._id}
-                    className="flex items-center gap-3 rounded-2xl border bg-slate-50 p-3 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={form.relatedProducts.includes(product._id)}
-                      onChange={(e) =>
-                        setField(
-                          "relatedProducts",
-                          e.target.checked
-                            ? [...form.relatedProducts, product._id]
-                            : form.relatedProducts.filter(
-                                (id) => id !== product._id,
-                              ),
-                        )
-                      }
-                    />
-                    <span className="font-medium">
-                      {product.name || product.productId}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </Card>
-            <Card title={t("admin.news.seo_social")}>
-              <Input
-                label={t("admin.news.seo_title_length", { count: (form.seoTitle || form.title).length })}
-              >
-                <input
-                  value={form.seoTitle || ""}
-                  onChange={(e) => setField("seoTitle", e.target.value)}
-                  placeholder={form.title || t("admin.news.defaults_to_article_title")}
-                />
-              </Input>
-              <Input
-                label={t("admin.news.meta_description_length", { count: (form.seoDescription || form.excerpt || "").length })}
-              >
-                <textarea
-                  value={form.seoDescription || ""}
-                  onChange={(e) => setField("seoDescription", e.target.value)}
-                  placeholder={form.excerpt || t("admin.news.defaults_to_excerpt")}
-                  rows="3"
-                />
-              </Input>
-              <Input label={t("admin.news.canonical_url")}>
-                <input
-                  type="url"
-                  value={form.canonicalUrl || ""}
-                  onChange={(e) => setField("canonicalUrl", e.target.value)}
-                  placeholder={sampleCanonicalUrl}
-                />
-              </Input>
-              <div className="rounded-2xl border bg-white p-4">
-                <p className="text-xs text-emerald-700">
-                  {t("admin.news.sanwater_dz_com_news")}
-                </p>
-                <h3 className="mt-1 text-lg text-blue-700">
-                  {form.seoTitle || form.title || t("admin.news.article_title")}
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">
-                  {form.seoDescription ||
-                    form.excerpt ||
-                    t("admin.news.article_description_preview")}
-                </p>
-              </div>
-              <div className="overflow-hidden rounded-2xl border bg-slate-50">
-                {form.coverImage && (
-                  <img
-                    src={form.coverImage}
-                    className="h-40 w-full object-cover"
-                    alt={t("admin.news.social_preview")}
-                  />
-                )}
-                <div className="p-4">
-                  <p className="text-xs uppercase text-slate-400">
-                    {t("admin.news.sanwater_dz_com")}
-                  </p>
-                  <h3 className="mt-1 font-bold">
-                    {form.seoTitle || form.title || t("admin.news.article_title")}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-sm text-slate-500">
-                    {form.seoDescription || form.excerpt}
-                  </p>
-                </div>
-              </div>
-            </Card>
-          </main>
-          <aside className="space-y-5">
-            <Card title={t("admin.news.publishing")}>
-              <label className="grid gap-2 text-sm">
-                <span className="text-xs font-bold uppercase text-slate-500">
-                  {t("admin.news.status")}
-                </span>
-                <select
-                  value={form.status}
-                  onChange={(e) => setField("status", e.target.value)}
-                  className="rounded-2xl border p-3"
-                >
-                  <option value="draft">{t("admin.news.draft")}</option>
-                  <option value="review">{t("admin.news.review")}</option>
-                  <option value="scheduled">{t("admin.news.scheduled")}</option>
-                  <option value="published">{t("admin.news.publish_now")}</option>
-                  <option value="archived">{t("admin.news.archived")}</option>
-                </select>
-              </label>
-              {form.status === "scheduled" && (
-                <Input label={t("admin.news.date_time")}>
-                  <input
-                    type="datetime-local"
-                    value={form.publishedAt}
-                    onChange={(e) => setField("publishedAt", e.target.value)}
-                  />
-                  <p className="mt-1 text-xs text-slate-400">
-                    {t("admin.news.timezone_africa_algiers")}
-                  </p>
-                </Input>
-              )}
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={form.isFeatured}
-                  onChange={(e) => setField("isFeatured", e.target.checked)}
-                />
-                {t("admin.news.featured_article")}
-              </label>
-            </Card>
             <Card title={t("admin.news.cover_image")}>
               <div className="overflow-hidden rounded-2xl border bg-slate-50">
                 {form.coverImage ? (
@@ -665,7 +516,105 @@ export default function CreateEditNewsPage() {
                 )}
               </div>
             </Card>
-            <Card title={t("admin.news.organization")}>
+              <Input label={t("admin.news.excerpt")}>
+                <textarea
+                  value={form.excerpt || ""}
+                  onChange={(e) => setField("excerpt", e.target.value)}
+                  maxLength={600}
+                  rows="3"
+                />
+              </Input>
+              <div>
+                <label className="mb-2 block text-xs font-bold uppercase text-slate-500">
+                  {t("admin.news.content")}
+                </label>
+                <RichTextEditor
+                  value={form.content}
+                  onChange={(value) => setField("content", value)}
+                  disabled={saving}
+                  saveState={saveState}
+                  inlineProducts={inlineProducts}
+                  onProductSelected={(product) => product && setInlineProducts((current) => [...current.filter((item) => item._id !== product._id), product])}
+                />
+              </div>
+            </Card>
+
+          </section>
+          <aside className="space-y-4">
+            <Card collapsible title={t("admin.news.related_products")}>
+              <input
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                placeholder={t("admin.news.search_products")}
+                className="w-full rounded-2xl border p-3"
+              />
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {visibleProducts.map((product) => (
+                  <label
+                    key={product._id}
+                    className="flex items-center gap-3 rounded-2xl border bg-slate-50 p-3 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form.relatedProducts.includes(product._id)}
+                      onChange={(e) =>
+                        setField(
+                          "relatedProducts",
+                          e.target.checked
+                            ? [...form.relatedProducts, product._id]
+                            : form.relatedProducts.filter(
+                                (id) => id !== product._id,
+                              ),
+                        )
+                      }
+                    />
+                    <span className="font-medium">
+                      {product.name || product.productId}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </Card>
+            <Card title={t("admin.news.publishing")}>
+              <label className="grid gap-2 text-sm">
+                <span className="text-xs font-bold uppercase text-slate-500">
+                  {t("admin.news.status")}
+                </span>
+                <select
+                  value={form.status}
+                  onChange={(e) => setField("status", e.target.value)}
+                  className="rounded-2xl border p-3"
+                >
+                  <option value="draft">{t("admin.news.draft")}</option>
+                  <option value="review">{t("admin.news.review")}</option>
+                  <option value="scheduled">{t("admin.news.scheduled")}</option>
+                  <option value="published">{t("admin.news.publish_now")}</option>
+                  <option value="archived">{t("admin.news.archived")}</option>
+                </select>
+              </label>
+              {form.status === "scheduled" && (
+                <Input label={t("admin.news.date_time")}>
+                  <input
+                    type="datetime-local"
+                    value={form.publishedAt}
+                    onChange={(e) => setField("publishedAt", e.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-slate-400">
+                    {t("admin.news.timezone_africa_algiers")}
+                  </p>
+                </Input>
+              )}
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={form.isFeatured}
+                  onChange={(e) => setField("isFeatured", e.target.checked)}
+                />
+                {t("admin.news.featured_article")}
+              </label>
+            </Card>
+
+            <Card collapsible title={t("admin.news.organization")}>
               <Input label={t("admin.news.category")}>
                 <input
                   value={form.category || ""}
@@ -712,7 +661,7 @@ export default function CreateEditNewsPage() {
               </div>
             </Card>
             {recordId && (
-              <Card title={t("admin.news.version_history")} icon={History}>
+              <Card collapsible title={t("admin.news.version_history")} icon={History}>
                 {revisions.length ? (
                   <div className="space-y-2">
                     {revisions.map((item) => (
@@ -811,16 +760,13 @@ export default function CreateEditNewsPage() {
   );
 }
 
-function Card({ title, icon: Icon, children }) {
-  return (
-    <section className="rounded-[26px] border border-blue-100 bg-white p-5 shadow-sm">
-      <h2 className="mb-4 flex items-center gap-2 font-bold">
-        {Icon && <Icon className="h-4 w-4 text-blue-600" />}
-        {title}
-      </h2>
-      <div className="space-y-4">{children}</div>
-    </section>
-  );
+function Card({ title, children, icon: Icon, collapsible = false }) {
+  const Container = collapsible ? 'details' : 'section';
+  const Heading = collapsible ? 'summary' : 'h2';
+  return <Container className="rounded-xl border border-slate-200 bg-white p-5">
+    <Heading className="flex min-h-8 items-center gap-2 font-semibold text-slate-800">{Icon && <Icon size={16} aria-hidden="true" />}{title}</Heading>
+    <div className="mt-4 space-y-4">{children}</div>
+  </Container>;
 }
 function Input({ label, children }) {
   return (

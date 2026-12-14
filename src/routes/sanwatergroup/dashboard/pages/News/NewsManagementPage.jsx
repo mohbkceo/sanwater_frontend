@@ -1,6 +1,11 @@
 import { useTranslation } from "@/lib/i18n";
-import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import useDebouncedValue from '@/hooks/useDebouncedValue';
+import ActionMenu from "@/components/dashboard/ActionMenu";
+import AdminDialog from "@/components/shared_uis/AdminDialog";
+import { ErrorState } from "@/components/dashboard/intelligence/ui";
+import { PageHeader } from '@/components/dashboard/AdminUI';
 import {
   Archive,
   CalendarDays,
@@ -41,6 +46,7 @@ const initialFilters = {
   from: "",
   to: "",
 };
+const readFilters = params => Object.fromEntries(Object.keys(initialFilters).map(key => [key, params.get(key) || '']));
 const formatDate = (date, lang) =>
   date
     ? new Intl.DateTimeFormat(lang, {
@@ -55,32 +61,48 @@ export default function NewsManagementPage() {
   const { can } = usePermissions();
   const canManage = can(PERMISSIONS.CONTENT.MANAGE);
   const base = SANWATERGROUPROUTES.content.children.news.fullPath;
+  const [params, setParams] = useSearchParams();
+  const page = Math.max(1, parseInt(params.get('page'), 10) || 1);
+  const searchInput = params.get('search') || '';
+  const search = useDebouncedValue(searchInput.trim());
+  const filterKey = JSON.stringify(readFilters(params));
+  const filters = useMemo(() => JSON.parse(filterKey), [filterKey]);
+  const view = params.get('view') === 'calendar' ? 'calendar' : 'list';
+  const monthValue = params.get('month');
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthValue || '') ? new Date(`${monthValue}-01T12:00:00`) : new Date();
+  const changeParam = (key, value, replace = false) => setParams(current => {
+    const next = new URLSearchParams(current);
+    if (key !== 'page') next.delete('page');
+    value ? next.set(key, value) : next.delete(key);
+    return next;
+  }, { replace });
+  const setPage = value => changeParam('page', String(typeof value === 'function' ? value(page) : value));
+  const setSearchInput = value => changeParam('search', value, true);
+  const setView = value => changeParam('view', value === 'list' ? '' : value);
+  const setMonth = date => changeParam('month', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
+  const setFilters = update => setParams(current => {
+    const next = new URLSearchParams(current);
+    const values = typeof update === 'function' ? update(readFilters(current)) : update;
+    next.delete('page');
+    for (const [key, value] of Object.entries(values)) value ? next.set(key, value) : next.delete(key);
+    return next;
+  });
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [articles, setArticles] = useState([]);
   const [counts, setCounts] = useState({});
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState(initialFilters);
   const [users, setUsers] = useState([]);
   const [categoryOptions, setCategoryOptions] = useState([]);
   const [selected, setSelected] = useState([]);
-  const [view, setView] = useState("list");
   const [pendingArchive, setPendingArchive] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
-  const [month, setMonth] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchInput.trim()), 350);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-  useEffect(() => {
-    setPage(1);
-  }, [search, filters]);
   const load = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const result = await getAdminNewsArticles({
         page,
         limit: view === "calendar" ? 100 : 15,
@@ -97,15 +119,17 @@ export default function NewsManagementPage() {
       setUsers(payload.filters?.authors || []);
       setCategoryOptions(payload.filters?.categories || []);
     } catch (error) {
-      toast.error(error?.response?.data?.message || t("admin.news.failed_to_load_articles"));
+      setError(error);
     } finally {
       setLoading(false);
     }
-  }, [page, search, filters, view, t]);
+  }, [page, search, filters, view]);
   useEffect(() => {
     load();
   }, [load]);
   async function statusChange(article, status) {
+    if (busy) return;
+    setBusy(true);
     try {
       await updateNewsArticle(article._id, {
         status,
@@ -117,9 +141,11 @@ export default function NewsManagementPage() {
       load();
     } catch (error) {
       toast.error(error?.response?.data?.message || t("admin.news.status_update_failed"));
-    }
+    } finally { setBusy(false); }
   }
   async function archive() {
+    if (busy) return;
+    setBusy(true);
     try {
       await updateNewsArticle(pendingArchive._id, { status: "archived" });
       setPendingArchive(null);
@@ -127,20 +153,24 @@ export default function NewsManagementPage() {
       load();
     } catch {
       toast.error(t("admin.news.archive_failed"));
-    }
+    } finally { setBusy(false); }
   }
   async function removeArticle() {
-    if (!pendingDelete) return;
+    if (busy) return;
+    setBusy(true);
+    if (!pendingDelete) { setBusy(false); return; }
     try {
       await deleteNewsArticle(pendingDelete._id);
       setSelected((current) => current.filter((id) => id !== pendingDelete._id));
       setPendingDelete(null);
       toast.success(t("admin.news.article_deleted"));
       load();
-    } catch (error) { toast.error(error?.response?.data?.message || t("admin.news.delete_failed")); }
+    } catch (error) { toast.error(error?.response?.data?.message || t("admin.news.delete_failed")); } finally { setBusy(false); }
   }
   async function bulk(action) {
-    if (!selected.length) return;
+    if (busy) return;
+    setBusy(true);
+    if (!selected.length) { setBusy(false); return; }
     try {
       const count = selected.length;
       await bulkUpdateNews(selected, action);
@@ -149,402 +179,35 @@ export default function NewsManagementPage() {
       load();
     } catch {
       toast.error(t("admin.news.bulk_update_failed"));
-    }
+    } finally { setBusy(false); }
   }
 
   const allSelected =
     articles.length > 0 &&
     articles.every((article) => selected.includes(article._id));
-  return (
-    <div className="min-h-screen bg-[#f6f9ff] p-4 sm:p-6">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.2em] text-blue-600">
-              {t("admin.news.publishing_cms")}
-            </p>
-            <h1 className="mt-1 text-3xl font-bold">{t("admin.news.news_management")}</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              {t("admin.news.plan_write_review_and_publish_san_water_stories")}
-            </p>
-          </div>
-          {canManage && (
-            <Link
-              to={`${base}/create`}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-sm font-bold text-white"
-            >
-              <Plus className="h-4 w-4" />
-              {t("admin.news.new_article")}
-            </Link>
-          )}
-        </header>
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            [t("admin.common.all"), "", Object.values(counts).reduce((a, b) => a + b, 0)],
-            ...STATUS.map((status) => [statusLabel(status, t), status, counts[status] || 0]),
-          ].map(([label, value, count]) => (
-            <button
-              key={String(label)}
-              onClick={() =>
-                setFilters((current) => ({ ...current, status: value }))
-              }
-              className={`rounded-2xl border p-4 text-start ${filters.status === value ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}
-            >
-              <p className="text-xs font-bold uppercase text-slate-400">
-                {label}
-              </p>
-              <p className="mt-1 text-xl font-bold">{count}</p>
-            </button>
-          ))}
-        </div>
-        <section className="mt-5 rounded-[26px] border border-blue-100 bg-white p-4">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <Box icon={Search}>
-              <input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder={t("admin.news.search_title_excerpt_content_tags")}
-              />
-            </Box>
-            <Box icon={Filter}>
-              <select
-                value={filters.category}
-                onChange={(e) =>
-                  setFilters((f) => ({ ...f, category: e.target.value }))
-                }
-              >
-                <option value="">{t("admin.news.all_categories")}</option>
-                {categoryOptions.map((category) => (
-                  <option key={category}>{category}</option>
-                ))}
-              </select>
-            </Box>
-            <Box>
-              <select
-                value={filters.author}
-                onChange={(e) =>
-                  setFilters((f) => ({ ...f, author: e.target.value }))
-                }
-              >
-                <option value="">{t("admin.news.all_authors")}</option>
-                {users.map((user) => (
-                  <option key={user._id} value={user._id}>
-                    {user.fullName}
-                  </option>
-                ))}
-              </select>
-            </Box>
-            <Box icon={Sparkles}>
-              <select
-                value={filters.featured}
-                onChange={(e) =>
-                  setFilters((f) => ({ ...f, featured: e.target.value }))
-                }
-              >
-                <option value="">{t("admin.news.featured_or_standard")}</option>
-                <option value="true">{t("admin.news.featured")}</option>
-                <option value="false">{t("admin.news.not_featured")}</option>
-              </select>
-            </Box>
-            <Box>
-              <input
-                type="date"
-                value={filters.from}
-                onChange={(e) =>
-                  setFilters((f) => ({ ...f, from: e.target.value }))
-                }
-              />
-            </Box>
-            <Box>
-              <input
-                type="date"
-                value={filters.to}
-                onChange={(e) =>
-                  setFilters((f) => ({ ...f, to: e.target.value }))
-                }
-              />
-            </Box>
-            <button
-              onClick={() => {
-                setSearchInput("");
-                setFilters(initialFilters);
-              }}
-              className="rounded-2xl border p-3 text-sm font-semibold"
-            >
-              {t("admin.news.clear_filters")}
-            </button>
-            <div className="flex rounded-2xl border p-1">
-              <button
-                onClick={() => setView("list")}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-xl text-sm ${view === "list" ? "bg-blue-600 text-white" : ""}`}
-              >
-                <LayoutList className="h-4 w-4" />
-                {t("admin.news.list")}
-              </button>
-              <button
-                onClick={() => setView("calendar")}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-xl text-sm ${view === "calendar" ? "bg-blue-600 text-white" : ""}`}
-              >
-                <CalendarDays className="h-4 w-4" />
-                {t("admin.news.calendar")}
-              </button>
-            </div>
-          </div>
-        </section>
-        {selected.length > 0 && canManage && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900 p-3 text-white">
-            <span className="me-auto text-sm font-semibold">
-              {selected.length} {t("admin.news.selected")}
-            </span>
-            <button
-              onClick={() => bulk("publish")}
-              className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold"
-            >
-              {t("admin.news.publish")}
-            </button>
-            <button
-              onClick={() => bulk("archive")}
-              className="rounded-xl bg-slate-700 px-3 py-2 text-xs font-bold"
-            >
-              {t("admin.news.archive")}
-            </button>
-            <button
-              onClick={() => bulk("unfeature")}
-              className="rounded-xl bg-slate-700 px-3 py-2 text-xs font-bold"
-            >
-              {t("admin.news.unfeature")}
-            </button>
-          </div>
-        )}
-        {view === "list" ? (
-          <div className="mt-5 overflow-hidden rounded-[26px] border border-blue-100 bg-white">
-            <div className="overflow-x-auto">
-              <table className="min-w-[1100px] w-full text-start text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">
-                      <input
-                        type="checkbox"
-                        checked={allSelected}
-                        onChange={(e) =>
-                          setSelected(
-                            e.target.checked ? articles.map((a) => a._id) : [],
-                          )
-                        }
-                      />
-                    </th>
-                    <th className="px-5 py-3">{t("admin.news.article_title_column")}</th>
-                    <th className="px-5 py-3">{t("admin.news.status")}</th>
-                    <th className="px-5 py-3">{t("admin.news.category")}</th>
-                    <th className="px-5 py-3">{t("admin.news.author")}</th>
-                    <th className="px-5 py-3">{t("admin.news.published_scheduled")}</th>
-                    <th className="px-5 py-3">{t("admin.news.updated")}</th>
-                    <th className="px-5 py-3">{t("admin.news.views")}</th>
-                    <th className="px-5 py-3">{t("admin.news.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {loading ? (
-                    Array.from({ length: 6 }).map((_, i) => (
-                      <tr key={i}>
-                        <td colSpan="9" className="p-3">
-                          <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
-                        </td>
-                      </tr>
-                    ))
-                  ) : articles.length ? (
-                    articles.map((article) => (
-                      <tr key={article._id} className="hover:bg-blue-50/30">
-                        <td className="px-5 py-4">
-                          <input
-                            type="checkbox"
-                            checked={selected.includes(article._id)}
-                            onChange={(e) =>
-                              setSelected((current) =>
-                                e.target.checked
-                                  ? [...current, article._id]
-                                  : current.filter((id) => id !== article._id),
-                              )
-                            }
-                          />
-                        </td>
-                        <td className="max-w-xs px-5 py-4">
-                          <p className="truncate font-bold">{article.title}</p>
-                          {article.isFeatured && (
-                            <span className="text-[10px] font-bold text-blue-600">
-                              {t("admin.news.featured_badge")}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-5 py-4">
-                          {canManage ? (
-                            <select
-                              value={article.status}
-                              onChange={(e) =>
-                                statusChange(article, e.target.value)
-                              }
-                              className="rounded-full border bg-white px-3 py-1 text-xs font-bold"
-                            >
-                              {STATUS.map((status) => (
-                                <option key={status} value={status}>{statusLabel(status, t)}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <Badge status={article.status} />
-                          )}
-                        </td>
-                        <td className="px-5 py-4">{article.category || "—"}</td>
-                        <td className="px-5 py-4">
-                          {article.authorUser?.fullName || article.author}
-                        </td>
-                        <td className="px-5 py-4">
-                          {formatDate(article.publishedAt, lang)}
-                        </td>
-                        <td className="px-5 py-4">
-                          {formatDate(article.updatedAt, lang)}
-                        </td>
-                        <td className="px-5 py-4 font-semibold">
-                          {article.views || 0}
-                        </td>
-                        <td className="px-5 py-4">
-                          <div className="flex gap-1">
-                            {canManage && (
-                              <Link
-                                to={`${base}/edit/${article._id}`}
-                                className="rounded-xl border p-2"
-                              >
-                                <Edit3 className="h-4 w-4" />
-                              </Link>
-                            )}
-                            {article.status === "published" && (
-                              <a
-                                href={`/news/${article.slug}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="rounded-xl border p-2"
-                              >
-                                <Eye className="h-4 w-4" />
-                              </a>
-                            )}
-                            {canManage && (
-                              <button
-                                onClick={() => setPendingArchive(article)}
-                                className="rounded-xl border border-rose-200 p-2 text-rose-600"
-                                title={t("admin.news.archive")}
-                              >
-                                <Archive className="h-4 w-4" />
-                              </button>
-                            )}
-                            {canManage && <button type="button" onClick={() => setPendingDelete(article)} title={t("admin.common.delete")} aria-label={t("admin.common.delete")} className="rounded-xl border border-rose-200 p-2 text-rose-700"><Trash2 className="h-4 w-4" /></button>}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan="9" className="py-16 text-center">
-                        <FileText className="mx-auto h-8 w-8 text-slate-300" />
-                        <h3 className="mt-3 font-bold">{t("admin.news.no_articles_found")}</h3>
-                        <p className="mt-1 text-sm text-slate-500">
-                          {t("admin.news.create_an_article_or_adjust_the_filters")}
-                        </p>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex items-center justify-between border-t px-5 py-4 text-sm text-slate-500">
-              <span>{totalItems} {t("admin.news.articles")}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                  className="rounded-xl border p-2 disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span>
-                  {page} / {totalPages}
-                </span>
-                <button
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="rounded-xl border p-2 disabled:opacity-40"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <CalendarView
-            month={month}
-            setMonth={setMonth}
-            articles={articles}
-            onArticle={(article) => navigate(`${base}/edit/${article._id}`)}
-            onEmpty={(date) =>
-              canManage && navigate(`${base}/create?schedule=${date}`)
-            }
-          />
-        )}
-      </div>
-      {pendingArchive && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
-          onMouseDown={() => setPendingArchive(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-[26px] bg-white p-6"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between">
-              <div>
-                <h2 className="text-xl font-bold">{t("admin.news.archive_article")}</h2>
-                <p className="mt-2 text-sm text-slate-500">
-                  {pendingArchive.title} {t("admin.news.will_leave_public_listings_but_remain_recoverable")}
-                </p>
-              </div>
-              <button onClick={() => setPendingArchive(null)}>
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="mt-6 flex gap-2">
-              <button
-                onClick={() => setPendingArchive(null)}
-                className="flex-1 rounded-2xl border p-3 text-sm font-bold"
-              >
-                {t("admin.news.cancel")}
-              </button>
-              <button
-                onClick={archive}
-                className="flex-1 rounded-2xl bg-rose-600 p-3 text-sm font-bold text-white"
-              >
-                {t("admin.news.archive")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {pendingDelete && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" onMouseDown={() => setPendingDelete(null)}><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-2xl bg-white p-6" onMouseDown={(event) => event.stopPropagation()}><h2 className="text-xl font-bold">{t("admin.common.delete")} {pendingDelete.title}?</h2><p className="mt-2 text-sm text-slate-600">{t("admin.news.delete_permanently_notice")}</p><div className="mt-6 flex gap-2"><button type="button" onClick={() => setPendingDelete(null)} className="flex-1 rounded-xl border p-3">{t("admin.news.cancel")}</button><button type="button" onClick={removeArticle} className="flex-1 rounded-xl bg-rose-600 p-3 font-bold text-white">{t("admin.common.delete")}</button></div></div></div>}
+  return <section className="space-y-5">
+    <PageHeader eyebrow={t('design.publishing')} title={t('admin.news.news_management')} action={canManage && <Link className="sw-button sw-button-primary" to={`${base}/create?${params}`}><Plus size={16} aria-hidden="true" />{t('admin.news.new_article')}</Link>} />
+    <div className="sw-filter-bar">
+      <label className="min-w-[min(100%,240px)] flex-1"><span className="mb-1 block text-xs font-medium">{t('admin.common.search')}</span><input type="search" value={searchInput} onChange={e => setSearchInput(e.target.value)} className="sw-input" placeholder={t('admin.news.search_title_excerpt_content_tags')} /></label>
+      <label><span className="mb-1 block text-xs font-medium">{t('admin.common.status')}</span><select className="sw-input" value={filters.status} onChange={e => setFilters(f => ({...f,status:e.target.value}))}><option value="">{t('admin.common.all_statuses')}</option>{STATUS.map(status => <option key={status} value={status}>{statusLabel(status,t)} ({counts[status] || 0})</option>)}</select></label>
+      <details className="relative"><summary className="sw-button sw-button-secondary">{t('admin.b2b.more_filters')}</summary><div className="absolute end-0 top-full z-30 mt-2 grid w-72 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <label>{t('admin.news.category')}<select className="sw-input" value={filters.category} onChange={e=>setFilters(f=>({...f,category:e.target.value}))}><option value="">{t('admin.news.all_categories')}</option>{categoryOptions.map(value=><option key={value}>{value}</option>)}</select></label>
+        <label>{t('admin.news.all_authors')}<select className="sw-input" value={filters.author} onChange={e=>setFilters(f=>({...f,author:e.target.value}))}><option value="">{t('admin.news.all_authors')}</option>{users.map(user=><option key={user._id} value={user._id}>{user.fullName}</option>)}</select></label>
+        <label>{t('admin.news.featured_or_standard')}<select className="sw-input" value={filters.featured} onChange={e=>setFilters(f=>({...f,featured:e.target.value}))}><option value="">{t('admin.common.all')}</option><option value="true">{t('admin.news.featured')}</option><option value="false">{t('admin.news.not_featured')}</option></select></label>
+        {['from','to'].map(key=><label key={key}>{t(`commerce.${key}`)}<input type="date" className="sw-input" value={filters[key]} onChange={e=>setFilters(f=>({...f,[key]:e.target.value}))}/></label>)}
+      </div></details>
+      <button type="button" className="sw-button sw-button-secondary" onClick={()=>setParams(current=>{const next=new URLSearchParams(current); for(const key of ['search','page',...Object.keys(initialFilters)])next.delete(key);return next;})}>{t('admin.news.clear_filters')}</button>
+      <div className="flex gap-1">{[['list',LayoutList,'admin.news.list'],['calendar',CalendarDays,'admin.news.calendar']].map(([key,Icon,label])=><button key={key} type="button" aria-pressed={view===key} className={`sw-button ${view===key?'sw-button-primary':'sw-button-secondary'}`} onClick={()=>setView(key)}><Icon size={16} aria-hidden="true"/>{t(label)}</button>)}</div>
     </div>
-  );
+    {canManage && selected.length>0 && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3"><span>{t('enhance.selected',{count:selected.length})}</span><button className="sw-button sw-button-secondary" disabled={busy} onClick={()=>bulk('publish')}>{t('admin.news.publish')}</button><button className="sw-button sw-button-secondary" disabled={busy} onClick={()=>bulk('archive')}>{t('admin.news.archive')}</button><button className="sw-button sw-button-secondary" disabled={busy} onClick={()=>bulk('unfeature')}>{t('admin.news.not_featured')}</button></div>}
+    {error ? <ErrorState retry={load}/> : loading ? <div role="status" aria-label={t('admin.common.loading')} className="grid gap-3">{[1,2,3].map(key=><div key={key} className="h-20 animate-pulse rounded-xl bg-slate-100"/>)}</div> : view==='calendar' ? <CalendarView month={month} setMonth={setMonth} articles={articles} onArticle={article=>canManage&&navigate(`${base}/edit/${article._id}?${params}`)} onEmpty={date=>canManage&&navigate(`${base}/create?${new URLSearchParams({...Object.fromEntries(params),schedule:date})}`)}/> : <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead className="bg-slate-50 text-xs text-slate-600"><tr>{canManage&&<th className="p-4"><input type="checkbox" aria-label={t('admin.submissions.select_all')} checked={allSelected} onChange={e=>setSelected(e.target.checked?articles.map(a=>a._id):[])}/></th>}{['enhance.title','admin.common.status','admin.news.category','admin.common.updated','admin.common.actions'].map(key=><th className="p-4 text-start" key={key}>{t(key)}</th>)}</tr></thead><tbody>{articles.length?articles.map(article=><tr key={article._id} className="border-t border-slate-100 hover:bg-slate-50"><td className={canManage?'p-4':'hidden'}>{canManage&&<input type="checkbox" aria-label={article.title} checked={selected.includes(article._id)} onChange={e=>setSelected(current=>e.target.checked?[...current,article._id]:current.filter(id=>id!==article._id))}/>}</td><td className="min-w-56 p-4"><div className="flex items-center gap-3">{article.coverImage&&<img src={article.coverImage} alt="" className="size-12 shrink-0 rounded-lg object-cover"/>}<div><strong className="block text-slate-900">{article.title}</strong><span className="text-xs text-slate-500">{article.authorUser?.fullName||article.author}</span></div></div></td><td className="p-4"><Badge status={article.status}/></td><td className="p-4">{article.category||'—'}</td><td className="whitespace-nowrap p-4 text-xs text-slate-600">{formatDate(article.updatedAt,lang)}</td><td className="p-4"><div className="flex items-center gap-2">{canManage&&<Link className="sw-text-link" aria-label={t('design.editRecord',{name:article.title})} to={`${base}/edit/${article._id}?${params}`}>{t('admin.common.edit')}</Link>}<ActionMenu label={t('design.productActions',{name:article.title})}>{article.status==='published'&&<a href={`/news/${article.slug}`} target="_blank" rel="noreferrer">{t('admin.common.view')}</a>}{canManage&&<><button disabled={busy} onClick={()=>statusChange(article,'published')}>{t('admin.news.publish')}</button><button disabled={busy} onClick={()=>setPendingArchive(article)}>{t('admin.news.archive')}</button><button disabled={busy} className="text-rose-700" onClick={()=>setPendingDelete(article)}>{t('admin.common.delete')}</button></>}</ActionMenu></div></td></tr>):<tr><td colSpan={canManage?6:5} className="p-10 text-center"><p className="font-semibold">{t('admin.news.no_articles_found')}</p><p className="mt-2 text-slate-500">{t('admin.news.create_an_article_or_adjust_the_filters')}</p></td></tr>}</tbody></table></div>
+      <div className="flex items-center justify-between gap-3 border-t border-slate-200 p-4 text-sm"><span>{totalItems} {t('admin.news.articles')}</span><div className="flex items-center gap-3"><button className="sw-button sw-button-secondary" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>{t('admin.common.previous')}</button><span>{page} / {Math.max(1,totalPages)}</span><button className="sw-button sw-button-secondary" disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}>{t('admin.common.next')}</button></div></div>
+    </div>}
+    {(pendingArchive||pendingDelete)&&<AdminDialog label={t(pendingDelete?'admin.common.delete':'admin.news.archive')} onClose={()=>!busy&&(setPendingArchive(null),setPendingDelete(null))} className="m-auto w-[min(92vw,440px)] p-6"><h2 className="text-lg font-semibold">{(pendingDelete||pendingArchive).title}</h2><p className="mt-3 text-sm text-slate-600">{t(pendingDelete?'admin.news.delete_permanently_notice':'admin.news.will_leave_public_listings_but_remain_recoverable')}</p><div className="mt-6 flex justify-end gap-2"><button className="sw-button sw-button-secondary" disabled={busy} onClick={()=>{setPendingArchive(null);setPendingDelete(null);}}>{t('admin.common.cancel')}</button><button className="sw-button sw-button-primary" disabled={busy} onClick={pendingDelete?removeArticle:archive}>{t(pendingDelete?'admin.common.delete':'admin.news.archive')}</button></div></AdminDialog>}
+  </section>;
 }
 
-function Box({ icon: Icon, children }) {
-  return (
-    <div className="relative">
-      {Icon && (
-        <Icon className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-      )}
-      <div
-        className={`${Icon ? "[&>*]:ps-11" : "[&>*]:ps-4"} [&>*]:w-full [&>*]:rounded-2xl [&>*]:border [&>*]:bg-slate-50 [&>*]:py-3 [&>*]:pe-3 [&>*]:text-sm [&>*]:outline-none`}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
 function Badge({ status }) {
   const { t } = useTranslation();
   return (

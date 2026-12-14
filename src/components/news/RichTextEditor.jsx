@@ -113,12 +113,13 @@ export default function RichTextEditor({ value, onChange, disabled = false, save
   });
 
   useEffect(() => {
-    if (editor && value !== editor.getHTML()) {
-      editor.commands.setContent(value || "", false);
-      setWordCount(countArticleWords(editor));
+    if (!editor) return;
+    if (value !== editor.getHTML()) {
+      editor.commands.setContent(value || "", { emitUpdate: false });
     }
+    setWordCount(countArticleWords(editor));
   }, [editor, value]);
-  useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
+  useEffect(() => { editor?.setEditable(!disabled, false); }, [editor, disabled]);
   useEffect(() => {
     if (!focus) return;
     const escape = (event) => { if (event.key === "Escape" && !editing) setFocus(false); };

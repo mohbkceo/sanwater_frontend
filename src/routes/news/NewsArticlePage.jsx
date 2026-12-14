@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ChevronLeft, Loader2, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import MainLayout from "@/layouts/MainLayout";
-import SEO from "@/components/SEO";
+import ArticleMetadata from '@/components/news/ArticleMetadata';
 import ArticleContent from "@/components/news/ArticleContent";
 import { getNewsArticleBySlug } from "@/services/newsServices";
 import { trackCustomEvent } from "@/services/analytics/analytics";
@@ -51,7 +51,7 @@ export default function NewsArticlePage() {
   }
 
   return <MainLayout bg="bg-[#F5F8FC]">
-    {article && <SEO title={article.seoTitle || article.title} description={article.seoDescription || article.excerpt} image={article.coverImage} url={article.canonicalUrl || window.location.href} article={article} />}
+    {article?.metadata && <ArticleMetadata metadata={article.metadata} />}
     <main className="mx-auto min-h-screen max-w-5xl px-4 py-10 sm:px-6">
       <div className="mb-6 flex items-center justify-between"><Link to="/news" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600"><ChevronLeft className="h-4 w-4" />Back to News</Link>{article && <button onClick={share} className="inline-flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-sm font-semibold"><Share2 className="h-4 w-4" />Share</button>}</div>
       {loading ? <div className="grid min-h-[50vh] place-items-center"><Loader2 className="h-8 w-8 animate-spin text-blue-600" /></div> : error || !article ? <div className="rounded-3xl border bg-white p-16 text-center"><h1 className="text-2xl font-bold">{error || "Article not found"}</h1><p className="mt-2 text-slate-500">This article may be unpublished, scheduled, or archived.</p></div> : <ArticleContent article={article} />}

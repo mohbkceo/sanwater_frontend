@@ -472,6 +472,7 @@ function ProductUIRender({ product }) {
               )}
 
               {/* Primary actions */}
+              {product.commerce?.published && ['ecommerce', 'both'].includes(product.salesMode) && <Link className="mt-6 inline-flex min-h-12 items-center rounded-xl bg-emerald-800 px-6 py-3 text-white" to={`/products/landing_product/${product.serialNumber}`}>{t('commerce.place')}</Link>}
               <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CtaButton
                   className="min-h-14 w-full rounded-full bg-blue-600 px-6 text-white shadow-xs transition-colors hover:bg-blue-700"

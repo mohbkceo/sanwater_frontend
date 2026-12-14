@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/news/:slug",
+      "destination": "/api/public-news?slug=:slug"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

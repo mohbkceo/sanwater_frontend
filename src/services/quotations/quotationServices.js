@@ -7,8 +7,8 @@ export const submitQuotation = async (data) => {
 };
 
 // Admin
-export const getQuotations = async (params = {}) => {
-    const res = await quotationAPI.get("/", { params });
+export const getQuotations = async (params = {}, config = {}) => {
+    const res = await quotationAPI.get("/", { ...config, params });
     return res.data;
 };
 
