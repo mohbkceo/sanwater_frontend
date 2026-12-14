@@ -9,6 +9,7 @@ import FamiliesControlPage from './products/families/FamiliesControlPage'
 import LoginPage from './auth/login/login'
 import CreateAdminPage from './auth/register/register'
 import Analytics from './dashboard/pages/Analytics'
+import Home from './dashboard/pages/Home'
 import AttentionCenter from './dashboard/pages/AttentionCenter'
 import SubjectExplorer from './dashboard/pages/SubjectExplorer'
 import ApplicationsPage from './dashboard/pages/ApplicationsPage'
@@ -85,7 +86,7 @@ function SanWaterGroupMain() {
   return (
     <Routes>
         <Route path='/*' element={<DashboardLayout />}>
-        <Route index element={<Analytics />} />
+        <Route index element={<Home />} />
         <Route path="ecommerce" element={<CommerceEntry />} />
         <Route path="ecommerce/analytics" element={<PermissionGuard permission={[PERMISSIONS.ECOMMERCE.REPORTS, PERMISSIONS.ANALYTICS.PRODUCTS]}><React.Suspense fallback={routeFallback}><CommerceAnalytics /></React.Suspense></PermissionGuard>} />
         <Route path="ecommerce/orders" element={<PermissionGuard permission={PERMISSIONS.ECOMMERCE.VIEW}><Orders /></PermissionGuard>} />

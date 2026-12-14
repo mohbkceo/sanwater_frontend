@@ -1,40 +1,42 @@
-import { useAnalyticsRange } from "@/components/dashboard/intelligence/useReport";
-import { DateRange, ErrorState } from "@/components/dashboard/intelligence/ui";
-import { Frame, useRemote, useCommerceCopy } from "@/components/ecommerce/shared";
-import { ColumnChart, DistributionChart, TimeSeriesChart } from '@/components/dashboard/intelligence/Charts';
-import { useNavigate } from 'react-router-dom';
-import { SANWATERGROUPROUTES } from '@/configs/routes/routesConfig';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useMemo } from 'react';
+import { useAnalyticsRange } from '@/components/dashboard/intelligence/useReport';
+import { DateRange } from '@/components/dashboard/intelligence/ui';
+import { ColumnChart, DistributionChart } from '@/components/dashboard/intelligence/Charts';
+import { useRemote } from '@/components/ecommerce/shared';
+import { SANWATERGROUPROUTES, commerceRoutes } from '@/configs/routes/routesConfig';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PERMISSIONS } from '@/configs/permissions';
 import ProductEngagementReport from '@/components/products/admin/ProductEngagementReport';
-import { channelKey } from "@/lib/i18n_commerce";
+import { channelKey } from '@/lib/i18n_commerce';
+import { Banner, Card, EmptyState, IndexTabs, Page, StatTile, useFormat, useOps } from '@/components/admin/ui';
+import { statusKey } from '@/components/admin/orderMeta';
+import { Funnel, OrdersRevenueChart, defaultRange } from '../dashboard/pages/Home';
 
-const primaryMetrics = ["netRealizedRevenue", "totalOrders", "deliveredOrders", "confirmationRate"];
-const otherMetrics = [
-  "grossSales", "outstandingCollections", "averageOrderValue", "deliverySuccessRate",
-  "pendingConfirmation", "confirmedOrders", "cancelledOrders", "returnedOrders",
-];
-const currencyMetrics = new Set(["netRealizedRevenue", "grossSales", "outstandingCollections", "averageOrderValue"]);
+const TABS = ['sales', 'confirmation', 'fulfillment', 'products', 'acquisition'];
 
-function ReportTable({ title, rows, columns, empty }) {
+function Breakdown({ title, rows, label, empty, extra = [] }) {
+  const { t } = useOps();
+  const f = useFormat();
+  const total = rows.reduce((sum, row) => sum + row.orders, 0) || 1;
   return (
-    <section className="rounded-lg border border-slate-200 bg-white">
-      <h2 className="border-b border-slate-200 px-4 py-3 text-base font-semibold">{title}</h2>
+    <Card title={title} flush>
       {rows.length ? (
-        <table className="w-full table-fixed text-start text-sm">
-          <thead className="bg-slate-50">
-            <tr>{columns.map(([label], index) => <th key={label} scope="col" className={`px-2 py-2.5 text-start text-xs break-words sm:px-4 ${index === 0 ? "w-2/5" : ""}`}>{label}</th>)}</tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.variantId ? `${row.productId}:${row.variantId}` : row.name} className="border-t border-slate-100">
-                {columns.map(([label, render]) => <td key={label} className="px-2 py-2.5 align-top break-words sm:px-4">{render(row)}</td>)}
+        <div className="sw-table-scroll">
+          <table className="sw-table">
+            <thead><tr><th>{label}</th><th className="sw-col-num">{t('colOrders')}</th>{extra.map(([name]) => <th key={name} className="sw-col-num">{name}</th>)}<th className="sw-col-num">{t('deliveredRevenue')}</th></tr></thead>
+            <tbody>{rows.map((row) => (
+              <tr key={row.name}>
+                <td><span className="block font-medium text-[var(--sw-ink)]">{row.display}</span><span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[#edf1f6]"><span className="block h-full rounded-full bg-[var(--sw-blue)]" style={{ width: `${(row.orders / total) * 100}%` }} /></span></td>
+                <td className="sw-col-num">{f.number(row.orders)}</td>
+                {extra.map(([name, render]) => <td key={name} className="sw-col-num">{render(row)}</td>)}
+                <td className="sw-col-num">{f.money(row.revenue)}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : <p className="p-4 text-sm text-slate-500">{empty}</p>}
-    </section>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : <EmptyState title={empty} />}
+    </Card>
   );
 }
 
@@ -42,84 +44,142 @@ export default function CommerceAnalytics() {
   const navigate = useNavigate();
   const { can } = usePermissions();
   const canReadOrders = can(PERMISSIONS.ECOMMERCE.REPORTS);
-  const { t, lang } = useCommerceCopy();
-  const { from, to, setRange } = useAnalyticsRange();
-  const invalidRange = Boolean(from && to && from > to);
-  const params = new URLSearchParams();
-  if (from) params.set("from", from);
-  if (to) params.set("to", to);
-  const report = useRemote(invalidRange || !canReadOrders ? null : `/reports?${params}`);
-  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
-  const money = new Intl.NumberFormat(lang, { style: "currency", currency: "DZD" });
-  const percent = new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 1 });
-  const metric = (key) => {
-    const value = report.data?.[key];
-    if (value == null ||
-        (key === "confirmationRate" && report.data.totalOrders === 0) ||
-        (key === "deliverySuccessRate" && report.data.deliveredOrders + report.data.returnedOrders === 0)) return "—";
-    if (currencyMetrics.has(key)) return money.format(value);
-    if (key.endsWith("Rate")) return percent.format(value / 100);
-    return number.format(value);
-  };
-  const products = report.data?.byProduct || [];
-  const sources = report.data?.bySource || [];
-  const locations = report.data?.byWilaya || [];
-  const campaigns = report.data?.byCampaign || [];
-  const channels = report.data?.byChannel || [];
-  const unknown = (row, label) => (row.name === "unknown" ? t("untagged") : label);
-  const revenue = [t("revenue"), (row) => money.format(row.revenue)];
-  const orders = [t("orders"), (row) => number.format(row.orders)];
+  const { t, raw } = useOps();
+  const f = useFormat();
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.includes(params.get('tab')) ? params.get('tab') : canReadOrders ? 'sales' : 'products';
+  const range = useAnalyticsRange();
+  const fallback = useMemo(() => defaultRange(30), []);
+  const from = range.from || fallback.from;
+  const to = range.to || fallback.to;
+  const invalid = from > to;
+  const report = useRemote(invalid || !canReadOrders ? null : `/reports?from=${from}&to=${to}`);
+  const counts = useRemote(canReadOrders && can(PERMISSIONS.ECOMMERCE.VIEW) ? '/orders/counts' : null);
+  const r = report.data;
+  const c = counts.data;
+  const period = { from, to };
+  const rate = (value, ready) => (r && ready ? f.percent(value) : '—');
+  const ordersLink = (query) => `${commerceRoutes.orders}?${query}`;
+  const visibleTabs = TABS.filter((key) => canReadOrders || key === 'products');
+
+  const named = (rows, display) => (rows || []).map((row) => ({ ...row, display: row.name === 'unknown' ? t('untagged') : display(row.name) }));
 
   return (
-    <Frame title={t("analytics")}>
-      <div className="space-y-4">
-        <DateRange from={from} to={to} setRange={setRange} />
-        {invalidRange && <p role="alert" className="text-sm text-rose-700">{t("invalidReportRange")}</p>}
-        {!invalidRange && <ProductEngagementReport from={from} to={to} />}
-        {report.loading && <p role="status" className="py-2 text-sm text-slate-600">{t("loading")}</p>}
-        {report.error && <ErrorState retry={report.reload} />}
-        {report.data && <>
-          <dl className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-            {primaryMetrics.map((key, index) => (
-              <div key={key} className={`min-w-0 rounded-lg border p-3 ${index ? "border-slate-200 bg-white" : "border-blue-200 bg-blue-50"}`}>
-                <dt className="text-sm text-slate-700">{t(key)}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums break-words">{metric(key)}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
-            <TimeSeriesChart series={report.data.timeSeries} period={from && to ? {from,to} : undefined}/>
-            <DistributionChart distribution={report.data.distribution} period={from && to ? {from,to} : undefined}/>
-          </div>
-          <ColumnChart rows={products} labelKey="name" value="units" title={t('byProduct')} unit={t('quantity')} period={from && to ? {from,to} : undefined} onSelect={can(PERMISSIONS.ANALYTICS.PRODUCTS) ? row=>navigate(`${SANWATERGROUPROUTES.subjects.fullPath}/product/${encodeURIComponent(row.productId)}${from && to ? `?from=${from}&to=${to}` : ''}`) : undefined}/>
-          <ReportTable
-            title={t("byProduct")}
-            rows={[...products].sort((a, b) => b.revenue - a.revenue || b.orders - a.orders)}
-            empty={t("empty")}
-            columns={[[t("product"), (row) => <>{row.name}{row.sku && <span className="block text-xs text-slate-500">{row.sku}</span>}</>], orders, [t("quantity"), (row) => number.format(row.units)], revenue]}
-          />
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            <ReportTable title={t("bySource")} rows={sources} empty={t("empty")} columns={[
-              [t("source"), (row) => <div>{t(row.name)}<meter className="mt-1 block h-2 w-full accent-blue-600" min={0} max={report.data.totalOrders || 1} value={row.orders} aria-label={t("orders")} /></div>],
-              orders, revenue,
-            ]} />
-            <ReportTable title={t("byWilaya")} rows={locations} empty={t("empty")} columns={[[t("wilaya"), (row) => row.name], orders, revenue]} />
-          </div>
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            <ReportTable title={t("byCampaign")} rows={campaigns} empty={t("empty")} columns={[[t("campaign"), (row) => unknown(row, <bdi dir="ltr">{row.name}</bdi>)], orders, revenue]} />
-            <ReportTable title={t("byChannel")} rows={channels} empty={t("empty")} columns={[[t("channel"), (row) => unknown(row, t(channelKey(row.name)))], orders, revenue]} />
-          </div>
-          <details className="rounded-lg border border-slate-200 bg-white">
-            <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">{t("reportDetails")}</summary>
-            <div className="space-y-3 border-t border-slate-200 p-4">
-              <p className="text-sm text-slate-600">{t("reportDefinition")}</p>
-              <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-                {otherMetrics.map((key) => <div key={key}><dt className="text-slate-600">{t(key)}</dt><dd className="font-semibold">{metric(key)}</dd></div>)}
-              </dl>
-            </div>
-          </details>
-        </>}
+    <Page width="wide" title={t('navAnalytics')} subtitle={t('analyticsSubtitle')}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="sw-card min-w-0 flex-1 !rounded-[10px]">
+          <IndexTabs label={t('navAnalytics')} value={tab} onChange={(key) => setParams((cur) => { const next = new URLSearchParams(cur); next.set('tab', key); return next; }, { replace: true })}
+            items={visibleTabs.map((key) => ({ key, label: t(`atab_${key}`) }))} />
+        </div>
+        <DateRange from={from} to={to} setRange={range.setRange} />
       </div>
-    </Frame>
+      {invalid && <Banner tone="critical" title={t('invalidRange')} />}
+      {report.error && <Banner tone="critical" title={report.error} action={<button type="button" className="sw-btn sw-btn-sm" onClick={report.reload}>{t('retry')}</button>} />}
+
+      {tab === 'sales' && r && (
+        <>
+          <div className="sw-stats">
+            <StatTile emphasis label={t('orderValue')} value={f.money(r.totalOrderValue)} hint={t('orderValueHint')} />
+            <StatTile emphasis label={t('collectedRevenue')} value={f.money(r.collectedRevenue)} hint={t('collectedRevenueHint')} />
+            <StatTile label={t('deliveredRevenue')} value={f.money(r.netRealizedRevenue)} hint={t('deliveredRevenueHint')} />
+            <StatTile label={t('averageOrderValue')} value={r.deliveredOrders ? f.money(r.averageOrderValue) : '—'} hint={t('aovHint')} />
+            <StatTile label={t('toCollect')} value={f.money(r.outstandingCollections)} hint={t('toCollectHint')} to={ordersLink('view=paymentPending')} />
+          </div>
+          <div className="sw-grid-2 !grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] max-[1100px]:!grid-cols-1">
+            <Card title={t('chartOrdersRevenue')}><OrdersRevenueChart rows={r.daily} height={300} /></Card>
+            <DistributionChart title={t('chartStatus')} period={period} distribution={{ ...r.distribution, rows: (r.distribution?.rows || []).map((row) => ({ ...row, label: t(statusKey(row.label)) })) }} />
+          </div>
+        </>
+      )}
+
+      {tab === 'confirmation' && r && (
+        <>
+          <div className="sw-stats">
+            <StatTile label={t('awaitingConfirmation')} value={c ? f.number(c.byStatus?.NEW || 0) : '…'} hint={t('rightNow')} to={ordersLink('commercialStatus=NEW&sort=oldest')} />
+            <StatTile label={t('followUpsDue')} value={c ? f.number(c.followUpDue) : '…'} hint={t('followUpsScheduled', { count: c?.followUp ?? 0 })} to={ordersLink('view=followUpDue&sort=oldest')} />
+            <StatTile emphasis label={t('confirmationRate')} value={rate(r.confirmationRate, r.totalOrders > 0)} hint={t('confirmationRateHint')} />
+            <StatTile label={t('confirmedOrders')} value={f.number(r.confirmedOrders)} hint={t('ofOrders', { count: f.number(r.totalOrders) })} />
+            <StatTile label={t('cancellationRate')} value={rate(r.cancellationRate, r.totalOrders > 0)} />
+          </div>
+          <div className="sw-grid-2 max-[1100px]:!grid-cols-1">
+            <Card title={t('chartFunnel')}><Funnel steps={r.funnel} /></Card>
+            <Breakdown title={t('bySource')} label={t('filter_source')} empty={t('noDataPeriod')} rows={named(r.bySource, (name) => raw(`commerce.${name}`))} />
+          </div>
+        </>
+      )}
+
+      {tab === 'fulfillment' && r && (
+        <>
+          <div className="sw-stats">
+            <StatTile emphasis label={t('deliverySuccessRate')} value={rate(r.deliverySuccessRate, r.deliveredOrders + r.returnedOrders > 0)} hint={t('deliverySuccessHint')} />
+            <StatTile label={t('deliveredOrders')} value={f.number(r.deliveredOrders)} />
+            <StatTile label={t('failedDeliveries')} value={f.number(r.failedDeliveries)} hint={t('inCohort')} to={ordersLink(`commercialStatus=FAILED_DELIVERY&from=${from}&to=${to}`)} />
+            <StatTile label={t('returnRate')} value={rate(r.returnRate, (r.funnel?.[2]?.value || 0) > 0)} hint={t('returnRateHint')} />
+            <StatTile label={t('averageDeliveryTime')} value={r.averageDeliveryDays == null ? '—' : t('daysValue', { count: f.number(r.averageDeliveryDays, 1) })} hint={t('averageDeliveryHint')} />
+          </div>
+          <div className="sw-grid-2 max-[1100px]:!grid-cols-1">
+            <Card title={t('chartFunnel')}><Funnel steps={r.funnel} /></Card>
+            <Breakdown title={t('byWilaya')} label={t('wilaya')} empty={t('noDataPeriod')} rows={named(r.byWilaya, (name) => name)} />
+          </div>
+        </>
+      )}
+
+      {tab === 'products' && (
+        <>
+          {r && (
+            <Card title={t('productPerformance')} flush>
+              {r.byProduct?.length ? (
+                <div className="sw-table-scroll">
+                  <table className="sw-table">
+                    <thead><tr><th>{t('product')}</th><th className="sw-col-num">{t('colOrders')}</th><th className="sw-col-num">{t('unitsOrdered')}</th><th className="sw-col-num">{t('unitsDelivered')}</th><th className="sw-col-num">{t('cancellations')}</th><th className="sw-col-num">{t('returns')}</th><th className="sw-col-num">{t('deliveredRevenue')}</th></tr></thead>
+                    <tbody>{[...r.byProduct].sort((a, b) => b.revenue - a.revenue || b.units - a.units).map((row) => (
+                      <tr key={`${row.productId}:${row.variantId}`}>
+                        <td><span className="font-semibold text-[var(--sw-ink)]">{row.name}</span>{row.sku && <span className="sw-sub" dir="ltr">{row.sku}</span>}</td>
+                        <td className="sw-col-num">{f.number(row.orders)}</td>
+                        <td className="sw-col-num">{f.number(row.units)}</td>
+                        <td className="sw-col-num">{f.number(row.deliveredUnits)}</td>
+                        <td className="sw-col-num">{f.number(row.cancelled)}{row.orders > 0 && <span className="sw-sub">{f.percent((row.cancelled / row.orders) * 100)}</span>}</td>
+                        <td className="sw-col-num">{f.number(row.returned)}{row.orders > 0 && <span className="sw-sub">{f.percent((row.returned / row.orders) * 100)}</span>}</td>
+                        <td className="sw-col-num">{f.money(row.revenue)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              ) : <EmptyState title={t('noDataPeriod')} />}
+            </Card>
+          )}
+          {r && r.byProduct?.length > 0 && (
+            <ColumnChart rows={r.byProduct} labelKey="name" value="units" title={t('unitsOrdered')} unit={t('unitsOrdered')} period={period}
+              onSelect={can(PERMISSIONS.ANALYTICS.PRODUCTS) ? (row) => navigate(`${SANWATERGROUPROUTES.subjects.fullPath}/product/${encodeURIComponent(row.productId)}?from=${from}&to=${to}`) : undefined} />
+          )}
+          {!invalid && <ProductEngagementReport from={from} to={to} />}
+        </>
+      )}
+
+      {tab === 'acquisition' && r && (
+        <>
+          <div className="sw-grid-2 max-[1100px]:!grid-cols-1">
+            <Breakdown title={t('byChannel')} label={t('channel')} empty={t('noDataPeriod')} rows={named(r.byChannel, (name) => raw(`commerce.${channelKey(name)}`))} />
+            <Breakdown title={t('bySource')} label={t('filter_source')} empty={t('noDataPeriod')} rows={named(r.bySource, (name) => raw(`commerce.${name}`))} />
+          </div>
+          <Breakdown title={t('byCampaign')} label={t('campaign')} empty={t('noDataPeriod')} rows={named(r.byCampaign, (name) => <bdi dir="ltr">{name}</bdi>)} />
+          {can(PERMISSIONS.ANALYTICS.MARKETING) && (
+            <Link className="sw-card flex items-center justify-between gap-3 p-4 hover:border-[var(--sw-blue-line)]" to={`${SANWATERGROUPROUTES.analytics.fullPath}/marketing?from=${from}&to=${to}`}>
+              <span><strong className="block">{t('landingPerformance')}</strong><span className="sw-sub">{t('landingPerformanceHint')}</span></span><span className="sw-link">{t('viewReport')}</span>
+            </Link>
+          )}
+        </>
+      )}
+
+      {canReadOrders && !r && !report.error && !invalid && <div className="sw-stats">{[1, 2, 3, 4].map((i) => <div key={i} className="sw-stat h-[86px] animate-pulse" />)}</div>}
+      {r && tab !== 'products' && (
+        <details className="sw-card px-4 py-3 text-[13px]">
+          <summary className="font-semibold">{t('definitions')}</summary>
+          <ul className="mt-2 grid list-disc gap-1 ps-5 text-[var(--sw-muted)]">
+            {['defOrderValue', 'defCollected', 'defDelivered', 'defConfirmation', 'defDelivery', 'defReturn', 'defPeriod'].map((key) => <li key={key}>{t(key)}</li>)}
+          </ul>
+        </details>
+      )}
+    </Page>
   );
 }

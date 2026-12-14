@@ -1,11 +1,14 @@
 import { useLayoutEffect, useRef } from "react";
 
-export default function AdminDialog({ label, labelledBy, onClose, className, children }) {
+export default function AdminDialog({ label, labelledBy, onClose, className, children, focusFirstField = false }) {
   const dialog = useRef(null);
   useLayoutEffect(() => {
     const element = dialog.current;
     const trigger = document.activeElement;
     element.showModal?.();
+    // showModal() focuses the first focusable element (often Close); forms
+    // should start in their first field instead.
+    if (focusFirstField) element.querySelector('.sw-dialog-body :is(input:not([type="hidden"]):not([type="checkbox"]), select, textarea)')?.focus();
     return () => {
       if (element.open) element.close?.();
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });

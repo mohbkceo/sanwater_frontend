@@ -4,20 +4,11 @@ import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { Topbar, Sidebar } from '@/components';
 import AdminDialog from '@/components/shared_uis/AdminDialog';
-import { isCommerceWorkspace, isRouteWithin, SANWATERGROUPROUTES as routes } from '@/configs/routes/routesConfig';
+import { isRouteWithin, SANWATERGROUPROUTES as routes } from '@/configs/routes/routesConfig';
 import { useTranslation } from '@/lib/i18n';
 import { adminRoute, navigationMovement, safeParent, explorerReturn } from '@/components/dashboard/adminNavigation';
 import '@/components/dashboard/admin.css';
 import { ADMIN_LEAVE_EVENT } from '@/hooks/useAdminNavigationGuard';
-
-const lastAdminRoute = 'sanwater.sidebar.lastAdminPath';
-function readReturnPath() {
-  try {
-    const stored = sessionStorage.getItem(lastAdminRoute);
-    const path = stored?.split(/[?#]/)[0];
-    return path && isRouteWithin(path, routes.home.fullPath) && !isCommerceWorkspace(path) ? stored : routes.home.fullPath;
-  } catch { return routes.home.fullPath; }
-}
 
 export default function DashboardLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -38,14 +29,8 @@ export default function DashboardLayout() {
     meta.trail = [meta.trail[0], { key: 'enhance.explorer', to: explorerPath }, meta.trail.at(-1)];
     meta.parent = meta.trail.at(-2);
   }
-  const returnPath = isCommerceWorkspace(pathname) ? readReturnPath() : routes.home.fullPath;
   const url = pathname + search + hash;
   const close = () => setMobileNavOpen(false);
-
-  useEffect(() => {
-    if (isCommerceWorkspace(pathname)) return;
-    try { sessionStorage.setItem(lastAdminRoute, url); } catch { /* Navigation also works without storage. */ }
-  }, [pathname, url]);
 
   useLayoutEffect(() => {
     const before = previous.current;
@@ -131,9 +116,9 @@ export default function DashboardLayout() {
 
   return <div dir={direction} className="sw-admin flex h-dvh w-full overflow-hidden" onClickCapture={guardLink}>
     <a className="sw-skip" href="#admin-content" onClick={() => content.current?.focus()}>{t('design.skip')}</a>
-    <aside className="sw-sidebar hidden shrink-0 overflow-y-auto lg:block"><Sidebar returnPath={returnPath} /></aside>
+    <aside className="sw-sidebar hidden shrink-0 overflow-y-auto lg:block"><Sidebar /></aside>
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <Topbar onMenu={() => setMobileNavOpen(true)} title={t(meta.title)} ecommerce={isCommerceWorkspace(pathname)} />
+      <Topbar onMenu={() => setMobileNavOpen(true)} title={t(meta.title)} />
       <main id="admin-content" ref={content} tabIndex={-1} className="sw-main min-h-0 min-w-0 flex-1 overflow-y-auto" onScroll={remember} onClickCapture={remember}>
         <div ref={routeContent} className="sw-route">
           {meta.deep && <div className="sw-context">
@@ -148,9 +133,9 @@ export default function DashboardLayout() {
       </main>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{t(meta.title)}</span>
     </div>
-    {mobileNavOpen && <AdminDialog label={t('admin.shell.open_navigation')} onClose={close} className="sw-admin inset-y-0 start-0 end-auto m-0 h-dvh max-h-none w-[min(88vw,320px)] max-w-none overflow-y-auto">
-      <div className="flex justify-end border-b border-slate-200 px-3 py-2"><button type="button" onClick={close} aria-label={t('admin.shell.close_navigation')} className="grid size-11 place-items-center rounded-lg hover:bg-slate-100"><X size={20} aria-hidden="true" /></button></div>
-      <Sidebar returnPath={returnPath} onNavigate={close} />
+    {mobileNavOpen && <AdminDialog label={t('admin.shell.open_navigation')} onClose={close} className="sw-admin inset-y-0 start-0 end-auto m-0 h-dvh max-h-none w-[min(88vw,300px)] max-w-none overflow-y-auto !rounded-none bg-[var(--sw-nav-bg)]">
+      <div className="flex justify-end px-2 pt-2"><button type="button" onClick={close} aria-label={t('admin.shell.close_navigation')} className="grid size-11 place-items-center rounded-lg hover:bg-slate-100"><X size={20} aria-hidden="true" /></button></div>
+      <Sidebar onNavigate={close} />
     </AdminDialog>}
   </div>;
 }

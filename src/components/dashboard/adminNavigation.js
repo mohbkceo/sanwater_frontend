@@ -1,22 +1,25 @@
-import { SANWATERGROUPROUTES as r, commerceRoutes as c, isCommerceWorkspace, isRouteWithin } from '@/configs/routes/routesConfig';
+import { SANWATERGROUPROUTES as r, commerceRoutes as c, isRouteWithin } from '@/configs/routes/routesConfig';
+import { ORDERS_QUERY_KEY } from '@/components/admin/orderMeta';
 
 const item = (key, to) => ({ key, to });
-const home = item('admin.shell.dashboard', r.home.fullPath);
-const shop = item('commerce.ecommerce', r.ecommerce.fullPath);
+const home = item('ops.navHome', r.home.fullPath);
+const insights = item('ops.navInsights', r.analytics.fullPath);
 const settings = item('admin.settings.title', r.settings.fullPath);
 const content = item('admin.content.title', r.content.fullPath);
-const products = item('admin.products.products', c.products);
+const products = item('admin.products.products', r.products.list.fullPath);
 const news = item('admin.content.news', r.content.children.news.fullPath);
+const orders = item('ops.navOrders', c.orders);
+const customers = item('ops.navCustomers', c.customers);
 
 // Explicit hierarchy also covers workflows whose URL is not nested under its parent.
 export function adminRoute(pathname) {
   const path = pathname.replace(/\/$/, '');
   const exact = {
     [r.home.fullPath]: [home],
-    [r.analytics.fullPath]: [home],
-    [r.attention.fullPath]: [home, item('design.attention', r.attention.fullPath)],
-    [r.explore.fullPath]: [home, item('design.explorer', r.explore.fullPath)],
-    [r.submissions.list.fullPath]: [home, item('admin.nav.submissions', r.submissions.list.fullPath)],
+    [r.analytics.fullPath]: [insights],
+    [r.attention.fullPath]: [insights, item('design.attention', r.attention.fullPath)],
+    [r.explore.fullPath]: [insights, item('design.explorer', r.explore.fullPath)],
+    [r.submissions.list.fullPath]: [item('admin.nav.submissions', r.submissions.list.fullPath)],
     [r.content.fullPath]: [content],
     [news.to]: [content, news],
     [r.content.children.sales.fullPath]: [content, item('admin.content.sales', r.content.children.sales.fullPath)],
@@ -28,31 +31,31 @@ export function adminRoute(pathname) {
     [r.quotations.fullPath]: [item('admin.b2b.title', path)],
     [r.hiring.list.fullPath]: [item('admin.nav.hiring', path)],
     [r.applications.fullPath]: [item('admin.nav.hiring', r.hiring.list.fullPath), item('design.applications', path)],
-    [r.products.list.fullPath]: [shop, products],
-    [r.products.create.fullPath]: [shop, products, item('admin.products.add_product', path)],
-    [r.products.edit.fullPath]: [shop, products, item('admin.products.edit_product', path)],
-    [c.families]: [shop, item('admin.nav.families', path)],
-    [c.shipping]: [shop, item('commerce.shipping', path)],
-    [c.orders]: [shop, item('commerce.orders', path)],
-    [c.customers]: [shop, item('commerce.customers', path)],
-    [c.analytics]: [shop, item('commerce.analytics', path)],
-    [c.imports]: [shop, item('commerce.imports', path)],
-    [c.settings]: [shop, item('commerce.settings', path)],
+    [r.products.list.fullPath]: [products],
+    [r.products.create.fullPath]: [products, item('admin.products.add_product', path)],
+    [r.products.edit.fullPath]: [products, item('admin.products.edit_product', path)],
+    [c.families]: [item('admin.nav.families', path)],
+    [c.shipping]: [item('ops.navShipping', path)],
+    [c.orders]: [orders],
+    [c.customers]: [customers],
+    [c.analytics]: [item('ops.navAnalytics', path)],
+    [c.imports]: [item('commerce.imports', path)],
+    [c.settings]: [item('ops.navStoreSettings', path)],
   };
   let trail = exact[path];
   if (!trail && isRouteWithin(path, news.to)) trail = [content, news, item(path.endsWith('/create') ? 'design.createArticle' : 'design.editArticle', path)];
-  if (!trail && isRouteWithin(path, r.analytics.fullPath)) trail = [home, item(`design.domain_${path.split('/').at(-1)}`, path)];
+  if (!trail && isRouteWithin(path, r.analytics.fullPath)) trail = [insights, item(`design.domain_${path.split('/').at(-1)}`, path)];
   if (!trail && isRouteWithin(path, r.subjects.fullPath)) {
     const type = path.slice(r.subjects.fullPath.length + 1).split('/')[0];
     const domain = { product: 'products', product_family: 'products', lead: 'sales', quotation: 'sales', hiring_position: 'hiring', application: 'hiring', article: 'content', campaign: 'marketing' }[type];
-    trail = domain ? [home, item(`design.domain_${domain}`, `${r.analytics.fullPath}/${domain}`), item('design.recordDetails', path)]
-      : [home, item('design.recordDetails', path)];
+    trail = domain ? [insights, item(`design.domain_${domain}`, `${r.analytics.fullPath}/${domain}`), item('design.recordDetails', path)]
+      : [insights, item('design.recordDetails', path)];
   }
-  if (!trail && isRouteWithin(path, c.orders)) trail = [shop, item('commerce.orders', c.orders), item(path.endsWith('/new') ? 'design.newOrder' : path.endsWith('/edit') ? 'design.editOrder' : 'design.orderDetails', path)];
-  if (!trail && isRouteWithin(path, c.customers)) trail = [shop, item('commerce.customers', c.customers), item('design.customerDetails', path)];
-  trail ||= [isCommerceWorkspace(path) ? shop : home];
-  // Workspace roots are landmarks, not hierarchical return destinations.
-  const deep = trail.length > (isCommerceWorkspace(path) ? 2 : 1);
+  if (!trail && isRouteWithin(path, c.orders)) trail = [orders, item(path.endsWith('/new') ? 'design.newOrder' : path.endsWith('/edit') ? 'design.editOrder' : 'design.orderDetails', path)];
+  if (!trail && isRouteWithin(path, c.customers)) trail = [customers, item('design.customerDetails', path)];
+  trail ||= [home];
+  // Top-level pages are landmarks, not hierarchical return destinations.
+  const deep = trail.length > 1;
   return { trail, deep, title: trail.at(-1).key, parent: deep ? trail.at(-2) : null };
 }
 
@@ -73,9 +76,14 @@ export function safeParent(location) {
   const parent = adminRoute(location.pathname).parent;
   if (!parent) return r.home.fullPath;
   const url = new URL(parent.to, 'https://admin.local');
-  if (parent.to.split('?')[0] === r.products.list.fullPath) {
+  if (parent.to === c.orders && !url.search) {
+    // Working through "Next order" leaves no list in history: restore the
+    // list exactly as it was last filtered.
+    try { const query = sessionStorage.getItem(ORDERS_QUERY_KEY); if (query) url.search = query; } catch { /* optional */ }
+  } else if (parent.to.split('?')[0] === r.products.list.fullPath) {
     const filters = new URLSearchParams(location.search);
     filters.delete('serialNumber');
+    if (!filters.get('isEcommerce')) filters.delete('isEcommerce');
     url.search = filters.toString();
   } else if (parent.to === r.content.children.news.fullPath) {
     const filters = new URLSearchParams(location.search);
