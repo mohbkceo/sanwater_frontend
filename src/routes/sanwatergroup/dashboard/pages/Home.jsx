@@ -2,10 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import {
-  AlertTriangle, ArrowRight, Boxes, CalendarClock, ChevronRight, CircleDollarSign, Lightbulb, Package, PhoneCall,
-  Plus, RotateCcw, ShoppingBag, Truck, TruckIcon, Wrench,
-} from 'lucide-react';
+import { ArrowRight, Boxes, ChevronRight, Lightbulb, Package, Plus, ShoppingBag, Truck } from 'lucide-react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PERMISSIONS } from '@/configs/permissions';
 import { SANWATERGROUPROUTES as routes, commerceRoutes } from '@/configs/routes/routesConfig';
@@ -16,6 +13,8 @@ import { analyticsDomainPermissions, rangeForDays } from '@/components/dashboard
 import { useRemote } from '@/components/ecommerce/shared';
 import { Banner, Card, EmptyState, Page, StatTile, useFormat, useOps } from '@/components/admin/ui';
 import { statusKey } from '@/components/admin/orderMeta';
+import { Delta } from '@/components/admin/opsUi';
+import { ActionList } from '../../ecommerce/ActionCenter';
 import Analytics from './Analytics';
 
 const { ECOMMERCE, PRODUCTS } = PERMISSIONS;
@@ -91,6 +90,28 @@ export function TopProducts({ rows, limit = 5 }) {
   );
 }
 
+/** Delivery results per agency: delivered vs. returned, with success rate. */
+export function DeliveryPerformance({ rows }) {
+  const { t } = useOps();
+  const f = useFormat();
+  const list = (rows || []).filter((r) => r.name !== 'unknown').slice(0, 6);
+  if (!list.length) return <EmptyState title={t('noDataPeriod')} />;
+  return (
+    <table className="sw-table">
+      <thead><tr><th>{t('agency')}</th><th className="sw-col-num">{t('shipped')}</th><th className="sw-col-num">{t('deliveredOrders')}</th><th className="sw-col-num">{t('returnedShort')}</th><th>{t('deliveryRateShort')}</th></tr></thead>
+      <tbody>{list.map((row) => (
+        <tr key={row.name}>
+          <td className="font-semibold text-[var(--sw-ink)]">{row.name}</td>
+          <td className="sw-col-num">{f.number(row.shipped)}</td>
+          <td className="sw-col-num">{f.number(row.delivered)}</td>
+          <td className="sw-col-num">{f.number(row.returned)}</td>
+          <td className="min-w-[120px]">{row.deliveryRate == null ? '—' : <span className="flex items-center gap-2"><span className="sw-meter flex-1"><span style={{ width: `${row.deliveryRate}%` }} /></span><span className="sw-num text-[12px]">{f.percent(row.deliveryRate)}</span></span>}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  );
+}
+
 export default function Home() {
   const { can, loading } = usePermissions();
   const canOrders = can(ECOMMERCE.VIEW);
@@ -108,23 +129,13 @@ function CommerceHome({ canReports }) {
   const fallback = useMemo(() => rangeForDays(30), []);
   const from = range.from || fallback.from;
   const to = range.to || fallback.to;
-  const counts = useRemote('/orders/counts');
-  const report = useRemote(canReports && from <= to ? `/reports?from=${from}&to=${to}` : null);
+  const report = useRemote(canReports && from <= to ? `/reports?from=${from}&to=${to}&compare=true` : null);
   const r = report.data;
-  const c = counts.data;
+  const p = r?.previous;
   const orders = (query) => `${commerceRoutes.orders}?${query}`;
   const insights = can([...new Set(Object.values(analyticsDomainPermissions).flat())]);
 
-  const attention = [
-    [PhoneCall, 'attNew', c?.byStatus?.NEW, orders('commercialStatus=NEW&sort=oldest')],
-    [CalendarClock, 'attFollowUp', c?.followUpDue, orders('view=followUpDue&sort=oldest')],
-    [Wrench, 'attPreparing', c?.processing, orders('view=processing')],
-    [Package, 'attReady', c?.byStatus?.READY_TO_SHIP, orders('commercialStatus=READY_TO_SHIP')],
-    [TruckIcon, 'attFailed', c?.byStatus?.FAILED_DELIVERY, orders('commercialStatus=FAILED_DELIVERY')],
-    [AlertTriangle, 'attIssues', c?.attention, orders('view=attention')],
-    [RotateCcw, 'attReturns', c?.byStatus?.RETURNING, orders('commercialStatus=RETURNING')],
-    [CircleDollarSign, 'attCollect', c?.paymentPending, orders('view=paymentPending')],
-  ];
+
   const quick = [
     can(ECOMMERCE.CREATE) && [Plus, 'createOrder', `${commerceRoutes.orders}/new`],
     can(PRODUCTS.MANAGE) && [Package, 'addProduct', routes.products.create.fullPath],
@@ -138,18 +149,8 @@ function CommerceHome({ canReports }) {
     <Page width="wide" title={t('homeTitle')} subtitle={t('homeSubtitle')}
       primaryAction={can(ECOMMERCE.CREATE) && <Link className="sw-btn sw-btn-primary" to={`${commerceRoutes.orders}/new`}><Plus aria-hidden="true" />{t('createOrder')}</Link>}>
       <div className="sw-grid-3 !grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] max-[1100px]:!grid-cols-1">
-        <Card title={t('needsAttention')} actions={<span className="sw-sub">{t('rightNow')}</span>} flush>
-          {counts.error ? <div className="p-3"><Banner tone="critical" title={counts.error} /></div> : (
-            <div className="sw-attention-list sw-attention-grid">
-              {attention.map(([Icon, key, value, to]) => (
-                <Link key={key} to={to} className="sw-attention-item">
-                  <Icon aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{t(key)}</span>
-                  <span className={`sw-attention-count ${value ? '' : '!text-[var(--sw-faint)] !font-medium'}`}>{c ? f.number(value || 0) : '…'}</span>
-                  <ChevronRight size={14} className="text-[var(--sw-faint)] rtl:rotate-180" aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          )}
+        <Card title={t('needsAttention')} actions={<Link className="sw-link text-[12.5px]" to={commerceRoutes.actions}>{t('navActionCenter')}</Link>} flush>
+          <ActionList limit={7} compact />
         </Card>
         <Card title={t('quickActions')}>
           <div className="grid gap-1.5">
@@ -166,13 +167,14 @@ function CommerceHome({ canReports }) {
           </div>
           {report.error && <Banner tone="critical" title={report.error} action={<button type="button" className="sw-btn sw-btn-sm" onClick={report.reload}>{t('retry')}</button>} />}
           <div className="sw-stats">
-            <StatTile emphasis label={t('orderValue')} value={r ? f.money(r.totalOrderValue) : '…'} hint={t('orderValueHint')} />
-            <StatTile emphasis label={t('collectedRevenue')} value={r ? f.money(r.collectedRevenue) : '…'} hint={t('collectedRevenueHint')} />
-            <StatTile label={t('totalOrders')} value={r ? f.number(r.totalOrders) : '…'} to={orders(`from=${from}&to=${to}`)} />
-            <StatTile label={t('confirmedOrders')} value={r ? f.number(r.confirmedOrders) : '…'} hint={r && t('rateOf', { rate: rate('confirmationRate', r.totalOrders > 0) })} />
-            <StatTile label={t('deliveredOrders')} value={r ? f.number(r.deliveredOrders) : '…'} hint={r && t('deliverySuccess', { rate: rate('deliverySuccessRate', r.deliveredOrders + r.returnedOrders > 0) })} />
-            <StatTile label={t('cancelReturn')} value={r ? `${rate('cancellationRate', r.totalOrders > 0)} / ${rate('returnRate', r.funnel?.[2]?.value > 0)}` : '…'} hint={t('cancelReturnHint')} />
+            <StatTile label={t('totalOrders')} value={r ? <>{f.number(r.totalOrders)}<Delta current={r.totalOrders} previous={p?.totalOrders} /></> : '…'} to={orders(`from=${from}&to=${to}`)} hint={t('orderValueOf', { amount: r ? f.money(r.totalOrderValue) : '…' })} />
+            <StatTile label={t('confirmedOrders')} value={r ? <>{f.number(r.confirmedOrders)}<Delta current={r.confirmationRate} previous={p?.confirmationRate} percent /></> : '…'} hint={r && t('rateOf', { rate: rate('confirmationRate', r.totalOrders > 0) })} to={orders(`from=${from}&to=${to}&confirmationStatus=CONFIRMED`)} />
+            <StatTile label={t('deliveredOrders')} value={r ? <>{f.number(r.deliveredOrders)}<Delta current={r.deliveredOrders} previous={p?.deliveredOrders} /></> : '…'} hint={r && t('deliverySuccess', { rate: rate('deliverySuccessRate', r.deliveredOrders + r.returnedOrders > 0) })} to={orders(`from=${from}&to=${to}&commercialStatus=DELIVERED`)} />
+            <StatTile emphasis label={t('collectedRevenue')} value={r ? <>{f.money(r.collectedRevenue)}<Delta current={r.collectedRevenue} previous={p?.collectedRevenue} /></> : '…'} hint={t('collectedRevenueHint')} />
+            <StatTile label={t('outstandingCod')} value={r ? f.money(r.outstandingCollections) : '…'} hint={t('outstandingCodHint')} to={orders('view=paymentPending')} tone={r?.outstandingCollections ? 'warning' : undefined} />
+            <StatTile label={t('returnRateLabel')} value={r ? <>{rate('returnRate', r.funnel?.[2]?.value > 0)}<Delta current={r.returnRate} previous={p?.returnRate} percent inverse /></> : '…'} hint={r && t('cancelRateHint', { rate: rate('cancellationRate', r.totalOrders > 0) })} to={orders('view=returns')} />
           </div>
+          {p && <p className="sw-sub -mt-2">{t('comparedWith', { from: f.date(p.from, false), to: f.date(p.to, false) })}</p>}
           <div className="sw-grid-2 !grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] max-[1100px]:!grid-cols-1">
             <Card title={t('chartOrdersRevenue')}>{r ? <OrdersRevenueChart rows={r.daily} /> : <div className="h-[260px] animate-pulse rounded-lg bg-[var(--sw-subdued)]" />}</Card>
             <Card title={t('chartFunnel')}>{r ? <Funnel steps={r.funnel} /> : <div className="h-40 animate-pulse rounded-lg bg-[var(--sw-subdued)]" />}</Card>
@@ -181,6 +183,7 @@ function CommerceHome({ canReports }) {
             <Card title={t('bestSellers')} flush actions={<Link className="sw-link text-[12.5px]" to={`${commerceRoutes.analytics}?from=${from}&to=${to}&tab=products`}>{t('viewReport')}</Link>}>{r ? <TopProducts rows={r.byProduct} /> : <div className="h-40" />}</Card>
             {r && <DistributionChart title={t('chartStatus')} distribution={{ ...r.distribution, rows: (r.distribution?.rows || []).map((row) => ({ ...row, label: t(statusKey(row.label)) })) }} />}
           </div>
+          <Card title={t('deliveryPerformance')} flush actions={<Link className="sw-link text-[12.5px]" to={`${commerceRoutes.analytics}?from=${from}&to=${to}&tab=fulfillment`}>{t('viewReport')}</Link>}>{r ? <DeliveryPerformance rows={r.byAgency} /> : <div className="h-32" />}</Card>
         </>
       )}
       {insights && (

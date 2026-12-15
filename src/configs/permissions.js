@@ -5,6 +5,7 @@ export const PERMISSIONS = {
     ASSIGN: 'ecommerce.assign', ISSUE: 'ecommerce.issue', RESOLVE: 'ecommerce.resolve', PAYMENT: 'ecommerce.payment',
     INVENTORY: 'ecommerce.inventory', IMPORT: 'ecommerce.import', CUSTOMERS: 'ecommerce.customers',
     REPORTS: 'ecommerce.reports', OVERRIDE_PRICE: 'ecommerce.overridePrice', SETTINGS: 'ecommerce.settings',
+    RETURNS: 'ecommerce.returns', FINANCE: 'ecommerce.finance', DISCOUNTS: 'ecommerce.discounts', MARKETING: 'ecommerce.marketing',
   },
   ANALYTICS: {
     VIEW: 'analytics.view',

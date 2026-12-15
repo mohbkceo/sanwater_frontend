@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AlertTriangle, CheckCircle2, Columns3, Copy, Download, Eye, Flag, ListFilter, Phone, Plus, ShoppingBag, Upload, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, Bookmark, BookmarkPlus, CheckCircle2, Columns3, Copy, Download, Eye, Flag, Hand, ListFilter, Phone, Plus, ShoppingBag, Truck, Upload, UserPlus, X } from 'lucide-react';
+import { commerce } from '@/services/ecommerce';
 import useDebouncedValue from '@/hooks/useDebouncedValue';
 import { usePermissions } from '@/hooks/usePermissions';
 import { commerceRoutes } from '@/configs/routes/routesConfig';
@@ -15,14 +16,18 @@ import {
   copyText, displayPhone, downloadCsv, useFormat, useOps,
 } from '@/components/admin/ui';
 import {
-  OVERFLOW_TABS, PRIMARY_TABS, SOURCES, STATUS_TONE, isView, paymentStatus, rememberOrdersQuery, statusKey, tabFromParams, tabParams,
+  DIMENSIONS, OVERFLOW_TABS, PRIMARY_TABS, SOURCES, STATUS_TONE, VIEW_TEMPLATES, dimKey, isView, paymentStatus, rememberOrdersQuery, statusKey, tabFromParams, tabParams,
 } from '@/components/admin/orderMeta';
+import { DimensionBadge, HoldDialog, useAgencies } from '@/components/admin/opsUi';
 import { bulkOrderAction, fetchOrdersForExport, orderAction } from '@/components/admin/orderApi';
 
 const PAGE_SIZE = 25;
 const COLUMNS_KEY = 'sanwater.orders.columns';
-const OPTIONAL_COLUMNS = ['payment', 'assigned', 'source', 'acquisition', 'deliveryType', 'tracking'];
-const ADVANCED = ['paymentStatus', 'deliveryType', 'wilaya', 'commune', 'product', 'source', 'channel', 'campaign', 'acquisitionSource', 'from', 'to', 'assignment'];
+const OPTIONAL_COLUMNS = ['payment', 'confirmation', 'fulfillment', 'delivery', 'return', 'settlement', 'assigned', 'source', 'acquisition', 'deliveryType', 'tracking'];
+// Dimension filters (independent states) come first, then order details.
+const DIMENSION_FILTERS = [['confirmationStatus', 'confirmation'], ['fulfillmentStatus', 'fulfillment'], ['deliveryStatus', 'delivery'], ['paymentStatus', 'payment'], ['returnStatus', 'return'], ['settlementStatus', 'settlement']];
+const ADVANCED = [...DIMENSION_FILTERS.map(([key]) => key), 'deliveryType', 'agency', 'wilaya', 'commune', 'product', 'source', 'channel', 'campaign', 'acquisitionSource', 'from', 'to', 'assignment', 'hold'];
+const LEGACY_PAYMENT = { unpaid: 'UNPAID', partial: 'PARTIALLY_PAID', paid: 'PAID', pending: 'COD_PENDING', refunded: 'REFUNDED' };
 const LIST_KEYS = ['page', 'commercialStatus', 'view', 'sort', 'limit'];
 
 export function StatusBadge({ status }) {
@@ -32,12 +37,12 @@ export function StatusBadge({ status }) {
 export function PaymentBadge({ order }) {
   const { t } = useOps();
   const payment = paymentStatus(order);
-  return <Badge tone={payment.tone} dot={false}>{t(`pay_${payment.key}`)}</Badge>;
+  return <Badge tone={payment.tone} dot={false}>{t(dimKey('payment', payment.key))}</Badge>;
 }
 
 function readColumns() {
   try { const saved = JSON.parse(localStorage.getItem(COLUMNS_KEY)); if (Array.isArray(saved)) return saved; } catch { /* default */ }
-  return ['payment', 'assigned'];
+  return ['payment', 'delivery', 'assigned'];
 }
 
 function acquisitionSummary(attribution, raw) {
@@ -71,6 +76,8 @@ export default function OrdersList() {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [wilayas, setWilayas] = useState([]);
+  const agencies = useAgencies();
+  const savedViews = useRemote('/saved-views?scope=orders');
 
   const query = useMemo(() => {
     const next = new URLSearchParams(params);
@@ -131,6 +138,24 @@ export default function OrdersList() {
     return isView(key) ? c[key] : c.byStatus?.[key] || 0;
   };
   const tabLabel = (key) => (key === 'all' ? t('tabAll') : isView(key) ? t(`view_${key}`) : t(statusKey(key)));
+  // Saved views store the list query (filters, sort, tab).
+  const currentQuery = (() => { const q = new URLSearchParams(params); q.delete('page'); return q.toString(); })();
+  async function saveView(name, shared) {
+    try {
+      await commerce('/saved-views', 'post', { name, query: currentQuery, shared, scope: 'orders' });
+      toast.success(t('viewSaved'));
+      savedViews.reload();
+      setDialog(null);
+    } catch (error) { toast.error(message(error)); }
+  }
+  async function deleteView(view) {
+    try { await commerce(`/saved-views/${view._id}`, 'delete'); savedViews.reload(); } catch (error) { toast.error(message(error)); }
+  }
+  function applyQuery(query) {
+    setSelected([]);
+    setResult(null);
+    setParams(new URLSearchParams(query));
+  }
   const tabs = PRIMARY_TABS.map((key) => ({ key, label: tabLabel(key), count: tabCount(key) }));
   const overflow = OVERFLOW_TABS
     .filter((key) => key !== 'mine' || can('ecommerce.view'))
@@ -187,7 +212,7 @@ export default function OrdersList() {
         (o.items || []).map((i) => `${i.quantity} x ${i.name}${i.sku ? ` (${i.sku})` : ''}`).join(' | '),
         o.delivery?.wilayaName || o.delivery?.wilayaCode, o.delivery?.communeName || o.delivery?.communeCode,
         o.delivery?.deliveryType ? raw(`commerce.${o.delivery.deliveryType}`) : '', o.financials?.total, t(statusKey(o.commercialStatus)),
-        t(`pay_${paymentStatus(o).key}`), o.shipment?.trackingNumber || '', raw(`commerce.${o.source}`),
+        t(dimKey('payment', paymentStatus(o).key)), o.shipment?.trackingNumber || '', raw(`commerce.${o.source}`),
       ])]);
       toast.success(t('toastExported', { count: rows.length }));
     } catch (error) { toast.error(message(error)); }
@@ -199,7 +224,9 @@ export default function OrdersList() {
 
   const chips = ADVANCED.filter((key) => params.get(key)).map((key) => {
     const value = params.get(key);
-    const display = key === 'paymentStatus' ? t(`payFilter_${value}`)
+    const dimension = DIMENSION_FILTERS.find(([param]) => param === key)?.[1];
+    const display = dimension ? value.split(',').map((v) => t(dimKey(dimension, LEGACY_PAYMENT[v] || v))).join(', ')
+      : key === 'hold' ? t('yes')
       : key === 'deliveryType' ? raw(`commerce.${value}`)
         : key === 'source' ? raw(`commerce.${value}`)
           : key === 'channel' ? raw(`commerce.${channelKey(value)}`)
@@ -211,8 +238,8 @@ export default function OrdersList() {
 
   const bulkTargets = [
     ...(can('ecommerce.fulfill') ? ['PREPARING', 'READY_TO_SHIP'] : []),
-    ...(can('ecommerce.ship') ? ['OUT_FOR_DELIVERY', 'DELIVERED'] : []),
   ];
+  const bulkDelivery = can('ecommerce.ship') ? ['OUT_FOR_DELIVERY', 'DELIVERED', 'ATTEMPTED', 'RETURNED'] : [];
 
   return (
     <Page
@@ -235,6 +262,16 @@ export default function OrdersList() {
         </Banner>
       )}
       <div className="sw-card">
+        {((savedViews.data || []).length > 0) && (
+          <div className="sw-saved-views" aria-label={t('savedViews')}>
+            {(savedViews.data || []).map((view) => (
+              <span key={view._id} className="sw-view-chip" aria-current={view.query === currentQuery}>
+                <button type="button" onClick={() => applyQuery(view.query)} className="!inline-flex items-center gap-1 !text-inherit"><Bookmark size={12} aria-hidden="true" />{view.name}</button>
+                {String(view.owner) === localStorage.getItem('public_id') && <button type="button" aria-label={t('deleteView', { name: view.name })} onClick={() => deleteView(view)}><X size={12} aria-hidden="true" /></button>}
+              </span>
+            ))}
+          </div>
+        )}
         <IndexTabs label={t('ordersTitle')} items={tabs} overflow={overflow} value={tab} onChange={selectTab} />
         <div className="sw-toolbar">
           <SearchField value={searchInput} onChange={(value) => update({ search: value }, { replace: true })} placeholder={t('searchOrdersPlaceholder')} />
@@ -245,6 +282,11 @@ export default function OrdersList() {
           <select id="orders-sort" className="sw-select w-auto" value={params.get('sort') || 'newest'} onChange={(e) => update({ sort: e.target.value === 'newest' ? '' : e.target.value })}>
             {['newest', 'oldest', 'totalDesc', 'totalAsc'].map((key) => <option key={key} value={key}>{t(`sort_${key}`)}</option>)}
           </select>
+          <ActionMenu label={t('savedViews')} trigger={<><BookmarkPlus aria-hidden="true" /><span className="hidden md:inline">{t('views')}</span></>}>
+            <button type="button" disabled={!currentQuery} onClick={() => setDialog('saveView')}><BookmarkPlus aria-hidden="true" />{t('saveCurrentView')}</button>
+            <div className="sw-menu-sep" />
+            {VIEW_TEMPLATES.map(([key, query]) => <button key={key} type="button" onClick={() => applyQuery(query)}>{t(key)}</button>)}
+          </ActionMenu>
           <ActionMenu label={t('columns')} trigger={<><Columns3 aria-hidden="true" /><span className="hidden md:inline">{t('columns')}</span></>}>
             {OPTIONAL_COLUMNS.map((key) => (
               <button key={key} type="button" role="menuitemcheckbox" aria-checked={show(key)} onClick={() => toggleColumn(key)}>
@@ -255,10 +297,18 @@ export default function OrdersList() {
         </div>
         {filtersOpen && (
           <div className="sw-filter-panel">
-            <Field label={t('filter_paymentStatus')}>
-              <select value={params.get('paymentStatus') || ''} onChange={(e) => update({ paymentStatus: e.target.value })}>
+            {DIMENSION_FILTERS.map(([param, dimension]) => (
+              <Field key={param} label={t(`filter_${param}`)}>
+                <select value={LEGACY_PAYMENT[params.get(param)] || params.get(param) || ''} onChange={(e) => update({ [param]: e.target.value })}>
+                  <option value="">{t('any')}</option>
+                  {DIMENSIONS[dimension].filter((v) => !['NONE', 'NOT_APPLICABLE'].includes(v) || dimension === 'return').map((value) => <option key={value} value={value}>{t(dimKey(dimension, value))}</option>)}
+                </select>
+              </Field>
+            ))}
+            <Field label={t('agency')}>
+              <select value={params.get('agency') || ''} onChange={(e) => update({ agency: e.target.value })}>
                 <option value="">{t('any')}</option>
-                {['unpaid', 'partial', 'paid', 'pending', 'refunded'].map((key) => <option key={key} value={key}>{t(`payFilter_${key}`)}</option>)}
+                {agencies.map((a) => <option key={a} value={a}>{a}</option>)}
               </select>
             </Field>
             <Field label={t('filter_deliveryType')}>
@@ -301,6 +351,7 @@ export default function OrdersList() {
             </Field>
             <Field label={t('filter_from')}><input type="date" value={params.get('from') || ''} max={params.get('to') || undefined} onChange={(e) => update({ from: e.target.value })} /></Field>
             <Field label={t('filter_to')}><input type="date" value={params.get('to') || ''} min={params.get('from') || undefined} onChange={(e) => update({ to: e.target.value })} /></Field>
+            <label className="sw-check self-end pb-2"><input type="checkbox" checked={params.get('hold') === 'true'} onChange={(e) => update({ hold: e.target.checked ? 'true' : '' })} />{t('filter_hold')}</label>
           </div>
         )}
         {chips.length > 0 && (
@@ -318,7 +369,13 @@ export default function OrdersList() {
                 {bulkTargets.map((target) => <button key={target} type="button" disabled={busy} onClick={() => runBulk({ target }, t(statusKey(target)))}>{t(statusKey(target))}</button>)}
               </ActionMenu>
             )}
+            {bulkDelivery.length > 0 && (
+              <ActionMenu label={t('updateDelivery')} trigger={<><Truck aria-hidden="true" />{t('updateDelivery')}</>} className="sw-btn-sm">
+                {bulkDelivery.map((value) => <button key={value} type="button" disabled={busy} onClick={() => runBulk({ action: 'delivery', deliveryStatus: value, ...(value === 'DELIVERED' && can('ecommerce.payment') ? { collected: true } : {}) }, t(dimKey('delivery', value)))}>{t(dimKey('delivery', value))}</button>)}
+              </ActionMenu>
+            )}
             {can('ecommerce.assign') && <button type="button" className="sw-btn sw-btn-sm" disabled={busy} onClick={() => setDialog('assign')}><UserPlus aria-hidden="true" />{t('assign')}</button>}
+            {can('ecommerce.assign') && <button type="button" className="sw-btn sw-btn-sm" disabled={busy} onClick={() => setDialog('hold')}><Hand aria-hidden="true" />{t('putOnHold')}</button>}
             <button type="button" className="sw-btn sw-btn-sm" disabled={busy} onClick={exportOrders}><Download aria-hidden="true" />{t('export')}</button>
             {can('ecommerce.cancel') && <button type="button" className="sw-btn sw-btn-sm sw-btn-tertiary text-[var(--sw-critical)]" disabled={busy} onClick={() => setDialog('cancel')}>{t('actCancel')}</button>}
             <button type="button" className="sw-btn sw-btn-sm sw-btn-plain ms-auto" onClick={() => setSelected([])}>{t('clearSelection')}</button>
@@ -338,6 +395,7 @@ export default function OrdersList() {
                 <th className="sw-col-num">{t('colTotal')}</th>
                 <th>{t('colStatus')}</th>
                 {show('payment') && <th>{t('colPayment')}</th>}
+                {['confirmation', 'fulfillment', 'delivery', 'return', 'settlement'].filter(show).map((key) => <th key={key}>{t(`dim_${key}`)}</th>)}
                 {show('assigned') && <th>{t('colAssigned')}</th>}
                 {show('source') && <th>{t('colSource')}</th>}
                 {show('acquisition') && <th>{t('col_acquisition')}</th>}
@@ -358,6 +416,7 @@ export default function OrdersList() {
                     <td className="sw-primary-cell">
                       <Link to={href} className="hover:underline"><Ltr>{o.orderNumber}</Ltr></Link>
                       {o.important && <Flag size={13} className="ms-1.5 inline text-[var(--sw-critical)]" aria-label={t('important')} />}
+                      {o.hold?.active && <Hand size={13} className="ms-1.5 inline text-[var(--sw-warning)]" aria-label={t('onHold')} />}
                       {openIssues > 0 && <AlertTriangle size={13} className="ms-1.5 inline text-[var(--sw-warning)]" aria-label={t('openIssues', { count: openIssues })} />}
                     </td>
                     <td data-label={t('colDate')} className="whitespace-nowrap"><time dateTime={o.createdAt} title={new Date(o.createdAt).toLocaleString()}>{f.date(o.createdAt)}</time>
@@ -371,6 +430,7 @@ export default function OrdersList() {
                     <td data-label={t('colTotal')} className="sw-col-num font-semibold text-[var(--sw-ink)]">{f.money(o.financials?.total)}</td>
                     <td data-label={t('colStatus')}><StatusBadge status={o.commercialStatus} /></td>
                     {show('payment') && <td data-label={t('colPayment')}><PaymentBadge order={o} /></td>}
+                    {['confirmation', 'fulfillment', 'delivery', 'return', 'settlement'].filter(show).map((key) => <td key={key} data-label={t(`dim_${key}`)}><DimensionBadge dimension={key} value={o.dimensions?.[key]} dot={false} /></td>)}
                     {show('assigned') && <td data-label={t('colAssigned')} className="whitespace-nowrap">{o.assignment ? staffName.get(String(o.assignment)) || '—' : <span className="sw-muted">{t('unassigned')}</span>}</td>}
                     {show('source') && <td data-label={t('colSource')}>{raw(`commerce.${o.source}`)}</td>}
                     {show('acquisition') && <td data-label={t('col_acquisition')}>{acquisitionSummary(o.attribution, raw)}</td>}
@@ -405,8 +465,23 @@ export default function OrdersList() {
           <p>{t('bulkCancelBody')}</p>
         </ConfirmDialog>
       )}
+      {dialog === 'hold' && <HoldDialog busy={busy} onClose={() => setDialog(null)} onSave={(reason) => runBulk({ action: 'hold', reason }, t('putOnHold'))} />}
+      {dialog === 'saveView' && <SaveViewDialog onClose={() => setDialog(null)} onSave={saveView} canShare={can('ecommerce.viewAll')} />}
       {dialog === 'assign' && <AssignDialog staff={staff.data || []} busy={busy} onClose={() => setDialog(null)} onAssign={(assignment) => runBulk({ action: 'assign', assignment }, t('assign'))} count={chosen.length} />}
     </Page>
+  );
+}
+
+function SaveViewDialog({ onClose, onSave, canShare }) {
+  const { t } = useOps();
+  const [name, setName] = useState('');
+  const [shared, setShared] = useState(false);
+  return (
+    <Dialog title={t('saveCurrentView')} onClose={onClose}
+      footer={<><button type="button" className="sw-btn" onClick={onClose}>{t('cancel')}</button><button type="button" className="sw-btn sw-btn-primary" disabled={!name.trim()} onClick={() => onSave(name.trim(), shared)}>{t('save')}</button></>}>
+      <Field label={t('viewName')} help={t('viewNameHelp')}><input value={name} maxLength={60} autoFocus onChange={(e) => setName(e.target.value)} /></Field>
+      {canShare && <label className="sw-check mt-3"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />{t('shareView')}</label>}
+    </Dialog>
   );
 }
 

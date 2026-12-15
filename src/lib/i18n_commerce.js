@@ -401,6 +401,11 @@ export const channelKey = (channel) => `channel_${String(channel).replace(/\s+/g
 // Store settings page: [fr, ar, en].
 const settingsCopy = {
   permission_settings: ["Gérer les paramètres de la boutique", "إدارة إعدادات المتجر", "Manage store settings"],
+  permission_returns: ["Gérer les retours et échanges", "إدارة المرتجعات والاستبدالات", "Manage returns and exchanges"],
+  permission_finance: ["Gérer les finances (règlements, coûts, dépenses)", "إدارة المالية (التسويات والتكاليف والمصاريف)", "Manage finances (settlements, costs, spend)"],
+  permission_discounts: ["Gérer les offres et remises", "إدارة العروض والتخفيضات", "Manage offers and discounts"],
+  permission_marketing: ["Gérer le marketing et les dépenses publicitaires", "إدارة التسويق والمصاريف الإعلانية", "Manage marketing and ad spend"],
+  exchange: ["Échange", "استبدال", "Exchange"],
   settingsHelp: ["La commande en ligne et les paiements partiels se règlent ici. Le suivi des expéditions reste manuel.", "يُضبط الطلب عبر الإنترنت والدفعات الجزئية هنا. يبقى تتبع الشحن يدوياً.", "Online checkout and partial payments are managed here. Shipment tracking is manual."],
   settingsIntro: ["Réglages communs à toute la boutique. Les changements s’appliquent immédiatement à toutes les pages produit.", "إعدادات عامة للمتجر بأكمله. تُطبَّق التغييرات فوراً على جميع صفحات المنتجات.", "Store-wide switches. Changes apply immediately to every product landing page."],
   checkoutTitle: ["Commande en ligne", "الطلب عبر الإنترنت", "Online checkout"],

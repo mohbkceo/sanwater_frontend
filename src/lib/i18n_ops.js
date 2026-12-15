@@ -1,3 +1,5 @@
+import { opsV2RowsA } from './i18n_ops_v2a.js';
+import { opsV2RowsB } from './i18n_ops_v2b.js';
 // Copy for the redesigned administration (navigation, Home, Orders,
 // Customers, Analytics and shared admin components). Each entry is
 // [English, French, Arabic]; all three locales are always complete.
@@ -5,7 +7,6 @@ const rows = {
   // Navigation
   mainNavigation: ['Main navigation', 'Navigation principale', 'التنقل الرئيسي'],
   navHome: ['Home', 'Accueil', 'الرئيسية'],
-  navEcommerce: ['E-commerce', 'E-commerce', 'التجارة الإلكترونية'],
   navOrders: ['Orders', 'Commandes', 'الطلبات'],
   navCustomers: ['Customers', 'Clients', 'العملاء'],
   navProducts: ['Products', 'Produits', 'المنتجات'],
@@ -13,7 +14,6 @@ const rows = {
   navFamilies: ['Product families', 'Familles de produits', 'عائلات المنتجات'],
   navShipping: ['Shipping & delivery', 'Livraison', 'الشحن والتوصيل'],
   navAnalytics: ['Analytics', 'Statistiques', 'التحليلات'],
-  navImports: ['Imports', 'Importations', 'الاستيراد'],
   navStoreSettings: ['Store settings', 'Paramètres de la boutique', 'إعدادات المتجر'],
   navBusiness: ['Business', 'Activité', 'الأعمال'],
   navQuotations: ['B2B quotations', 'Devis B2B', 'عروض أسعار الشركات'],
@@ -296,7 +296,6 @@ const rows = {
   sev_WARNING: ['Warning', 'Attention', 'تحذير'],
   sev_CRITICAL: ['Critical', 'Critique', 'حرجة'],
   issueType: ['What happened?', 'Que s’est-il passé ?', 'ماذا حدث؟'],
-  issueTypePlaceholder: ['e.g. Damaged item, wrong address', 'ex. Article endommagé, mauvaise adresse', 'مثال: منتج تالف، عنوان خاطئ'],
   severity: ['Severity', 'Gravité', 'الخطورة'],
   team: ['Responsible team', 'Équipe responsable', 'الفريق المسؤول'],
   description: ['Details', 'Détails', 'التفاصيل'],
@@ -392,7 +391,6 @@ const rows = {
   excludesCancelled: ['Excludes cancelled and returned orders', 'Hors commandes annulées et retournées', 'باستثناء الطلبات الملغاة والمرتجعة'],
   deliveredRevenue: ['Delivered revenue', 'CA livré', 'إيرادات الطلبات المسلّمة'],
   statusSplit: ['Delivered / cancelled', 'Livrées / annulées', 'مسلّمة / ملغاة'],
-  deliveredCancelled: ['Orders delivered vs cancelled', 'Commandes livrées vs annulées', 'الطلبات المسلّمة مقابل الملغاة'],
   orderHistory: ['Order history', 'Historique des commandes', 'سجل الطلبات'],
   contact: ['Contact', 'Contact', 'التواصل'],
   notesAndFollowUp: ['Notes & follow-up', 'Notes et relance', 'الملاحظات والمتابعة'],
@@ -425,8 +423,6 @@ const rows = {
   deliveredOrders: ['Delivered', 'Livrées', 'المسلّمة'],
   rateOf: ['{{rate}} confirmation rate', 'Taux de confirmation {{rate}}', 'معدل التأكيد {{rate}}'],
   deliverySuccess: ['{{rate}} delivery success', 'Réussite de livraison {{rate}}', 'نجاح التوصيل {{rate}}'],
-  cancelReturn: ['Cancelled / returned', 'Annulées / retournées', 'ملغاة / مرتجعة'],
-  cancelReturnHint: ['Share of orders · share of shipped orders', 'Part des commandes · part des expédiées', 'نسبة من الطلبات · نسبة من المشحونة'],
   chartOrdersRevenue: ['Orders and order value', 'Commandes et valeur', 'الطلبات وقيمتها'],
   chartFunnel: ['From order to delivery', 'De la commande à la livraison', 'من الطلب إلى التسليم'],
   chartStatus: ['Current status of these orders', 'Statut actuel de ces commandes', 'الحالة الحالية لهذه الطلبات'],
@@ -467,7 +463,6 @@ const rows = {
   averageDeliveryTime: ['Average time to delivery', 'Délai moyen de livraison', 'متوسط مدة التسليم'],
   averageDeliveryHint: ['From order to delivery', 'De la commande à la livraison', 'من الطلب حتى التسليم'],
   daysValue: ['{{count}} days', '{{count}} jours', '{{count}} يوم'],
-  bySource: ['By order source', 'Par origine', 'حسب مصدر الطلب'],
   byWilaya: ['By wilaya', 'Par wilaya', 'حسب الولاية'],
   byChannel: ['By channel', 'Par canal', 'حسب القناة'],
   byCampaign: ['By campaign', 'Par campagne', 'حسب الحملة'],
@@ -487,29 +482,12 @@ const rows = {
   shippingSettingsHint: ['Wilaya and commune prices, home and stop-desk delivery.', 'Tarifs par wilaya et commune, domicile et bureau.', 'الأسعار حسب الولاية والبلدية، للمنزل والمكتب.'],
   // Inventory
   inventorySubtitle: ['Stock levels of every variant sold online. Adjust quantities in the product editor.', 'Niveaux de stock de chaque variante vendue en ligne. Ajustez les quantités dans la fiche produit.', 'مستويات المخزون لكل خيار يُباع عبر الإنترنت. عدّل الكميات من صفحة المنتج.'],
-  invTracked: ['Tracked variants', 'Variantes suivies', 'خيارات متتبَّعة'],
-  invVariants: ['Stock counted automatically', 'Stock décompté automatiquement', 'يُحتسب المخزون تلقائيًا'],
-  invLow: ['Low stock', 'Stock faible', 'مخزون منخفض'],
-  invLowHint: ['{{count}} units or fewer', '{{count}} unités ou moins', '{{count}} وحدات أو أقل'],
-  invOut: ['Out of stock', 'En rupture', 'نفد المخزون'],
-  invUntracked: ['Not tracked', 'Non suivi', 'غير متتبَّع'],
-  invUntrackedHint: ['Always available (e.g. made to order)', 'Toujours disponible (ex. sur commande)', 'متاح دائمًا (مثل التصنيع حسب الطلب)'],
-  inv_tab_all: ['All', 'Toutes', 'الكل'],
-  inv_tab_low: ['Low stock', 'Stock faible', 'مخزون منخفض'],
-  inv_tab_out: ['Out of stock', 'En rupture', 'نفد المخزون'],
-  inv_tab_untracked: ['Not tracked', 'Non suivi', 'غير متتبَّع'],
-  invSearch: ['Search by product name or reference', 'Rechercher par nom ou référence', 'ابحث باسم المنتج أو المرجع'],
   invAvailable: ['Available', 'Disponible', 'المتاح'],
-  invDefault: ['Default', 'Par défaut', 'افتراضي'],
   invEdit: ['Adjust stock', 'Ajuster le stock', 'تعديل المخزون'],
-  inv_state_ok: ['In stock', 'En stock', 'متوفر'],
-  inv_state_low: ['Low stock', 'Stock faible', 'مخزون منخفض'],
-  inv_state_out: ['Out of stock', 'En rupture', 'نفد المخزون'],
-  inv_state_untracked: ['Not tracked', 'Non suivi', 'غير متتبَّع'],
   invEmpty: ['No variants in this view', 'Aucune variante dans cette vue', 'لا توجد خيارات في هذا العرض'],
   invEmptyHint: ['Products sold online appear here with their variants.', 'Les produits vendus en ligne apparaissent ici avec leurs variantes.', 'تظهر هنا المنتجات المباعة عبر الإنترنت مع خياراتها.'],
-  invLimited: ['Showing the 100 most recent products. Search to find others.', 'Affichage des 100 produits les plus récents. Recherchez pour les autres.', 'يُعرض أحدث 100 منتج. استخدم البحث للعثور على غيرها.'],
 };
 
+Object.assign(rows, opsV2RowsA, opsV2RowsB);
 const build = (index) => Object.fromEntries(Object.entries(rows).map(([key, values]) => [key, values[index]]));
 export const opsTranslations = { en: build(0), fr: build(1), ar: build(2) };

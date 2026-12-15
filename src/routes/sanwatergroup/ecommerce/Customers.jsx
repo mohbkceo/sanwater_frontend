@@ -8,8 +8,10 @@ import { commerceRoutes } from '@/configs/routes/routesConfig';
 import { commerce } from '@/services/ecommerce';
 import { useRemote, message, toLocalDateTime } from '@/components/ecommerce/shared';
 import {
-  Banner, Card, DescriptionList, EmptyState, Field, Ltr, Page, Pagination, SearchField, SkeletonRows, StatTile, copyText, displayPhone, useFormat, useOps,
+  Banner, Card, DescriptionList, EmptyState, Field, IndexTabs, Ltr, Page, Pagination, SearchField, SkeletonRows, StatTile, copyText, displayPhone, downloadCsv, useFormat, useOps,
 } from '@/components/admin/ui';
+
+const SEGMENTS = ['all', 'new', 'returning', 'highValue', 'inactive', 'unresolved', 'followUp'];
 import { PaymentBadge, StatusBadge } from './OrdersList';
 
 const PAGE_SIZE = 25;
@@ -22,8 +24,10 @@ export function Customers() {
   const input = params.get('search') || '';
   const search = useDebouncedValue(input.trim());
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE), ...(search ? { search } : {}) });
+  const segment = SEGMENTS.includes(params.get('segment')) ? params.get('segment') : 'all';
+  const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE), ...(search ? { search } : {}), ...(segment !== 'all' ? { segment } : {}) });
   const { data, error, loading, reload } = useRemote(`/customers?${query}`);
+  const segments = useRemote('/customer-segments');
   const rows = data?.customers || [];
   const set = (changes) => setParams((current) => {
     const next = new URLSearchParams(current);
@@ -32,8 +36,12 @@ export function Customers() {
   }, { replace: 'search' in changes });
 
   return (
-    <Page width="wide" title={t('navCustomers')}>
+    <Page width="wide" title={t('navCustomers')}
+      secondaryActions={<button type="button" className="sw-btn" disabled={!rows.length} onClick={() => downloadCsv(`sanwater-customers-${segment}.csv`, [[t('colCustomer'), t('colPhone'), t('wilaya'), t('colOrders'), t('colOrderValue'), t('colLastOrder')], ...rows.map((c) => [c.name, c.phone, c.delivery?.wilayaName || '', c.stats?.orderCount, c.stats?.orderValue, c.stats?.lastOrderAt || ''])])}>{t('export')}</button>}>
       <div className="sw-card">
+        <IndexTabs label={t('customerSegments')} value={segment} onChange={(key) => set({ segment: key === 'all' ? '' : key, page: '' })}
+          items={SEGMENTS.map((key) => ({ key, label: t(`seg_${key}`), count: key === 'all' ? undefined : segments.data?.[key] }))} />
+        {segment !== 'all' && <p className="px-4 pt-3 text-[12.5px] text-[var(--sw-muted)]">{t(`segHint_${segment}`, { amount: f.money(segments.data?.thresholds?.highValueCustomer), days: segments.data?.thresholds?.inactiveCustomerDays })}</p>}
         <div className="sw-toolbar"><SearchField value={input} onChange={(value) => set({ search: value, page: '' })} placeholder={t('searchCustomers')} /></div>
         {error && <div className="p-3"><Banner tone="critical" title={error} action={<button type="button" className="sw-btn sw-btn-sm" onClick={reload}>{t('retry')}</button>} /></div>}
         <div className="sw-table-scroll">
@@ -48,7 +56,7 @@ export function Customers() {
                   <td className="sw-primary-cell"><Link to={`${commerceRoutes.customers}/${c._id}`} className="hover:underline">{c.name}</Link>{c.nextFollowUpAt && <span className="sw-sub">{t('followUpAt', { when: f.date(c.nextFollowUpAt) })}</span>}</td>
                   <td data-label={t('colPhone')}><Ltr>{displayPhone(c.phone)}</Ltr></td>
                   <td data-label={t('wilaya')}>{c.delivery?.wilayaName || '—'}</td>
-                  <td data-label={t('colOrders')} className="sw-col-num">{f.number(c.stats?.orderCount)}{c.stats?.cancelled > 0 && <span className="sw-sub">{t('cancelledCount', { count: c.stats.cancelled })}</span>}</td>
+                  <td data-label={t('colOrders')} className="sw-col-num">{f.number(c.stats?.orderCount)}{(c.stats?.cancelled > 0 || c.stats?.returned > 0) && <span className="sw-sub">{[c.stats.cancelled > 0 && t('cancelledCount', { count: c.stats.cancelled }), c.stats.returned > 0 && t('returnedCount', { count: c.stats.returned })].filter(Boolean).join(' · ')}</span>}</td>
                   <td data-label={t('colOrderValue')} className="sw-col-num">{f.money(c.stats?.orderValue)}</td>
                   <td data-label={t('colLastOrder')}>{c.stats?.lastOrderAt ? f.date(c.stats.lastOrderAt, false) : '—'}</td>
                 </tr>
@@ -105,8 +113,13 @@ export function CustomerDetail() {
         <StatTile label={t('colOrders')} value={f.number(stats.orderCount)} />
         <StatTile label={t('colOrderValue')} value={f.money(stats.orderValue)} hint={t('excludesCancelled')} />
         <StatTile label={t('deliveredRevenue')} value={f.money(stats.realizedPurchases)} />
-        <StatTile label={t('statusSplit')} value={`${f.number(stats.delivered)} / ${f.number(stats.cancelled)}`} hint={t('deliveredCancelled')} />
+        <StatTile label={t('averageOrderValue')} value={stats.averageOrderValue != null ? f.money(stats.averageOrderValue) : '—'} hint={t('aovHint')} />
+        <StatTile label={t('statusSplit')} value={`${f.number(stats.delivered)} / ${f.number(stats.cancelled)} / ${f.number(stats.returned || 0)}`} hint={t('deliveredCancelledReturned')} />
+        <StatTile label={t('colLastOrder')} value={stats.lastOrderAt ? f.relative(stats.lastOrderAt) : '—'} />
       </div>
+      {(stats.failedDeliveries > 0 || stats.returnedUndelivered > 0) && (
+        <Banner tone="info" title={t('deliveryFacts')}>{[stats.failedDeliveries > 0 && t('factFailedDeliveries', { count: stats.failedDeliveries }), stats.returnedUndelivered > 0 && t('factReturnedUndelivered', { count: stats.returnedUndelivered })].filter(Boolean).join(' · ')}</Banner>
+      )}
       <div className="sw-columns">
         <div>
           <Card title={t('orderHistory')} flush>
@@ -140,14 +153,24 @@ export function CustomerDetail() {
             {customer.secondaryPhone && <p className="mt-1"><a className="sw-link" href={`tel:${customer.secondaryPhone}`}><Ltr>{displayPhone(customer.secondaryPhone)}</Ltr></a></p>}
             {customer.email && <p className="mt-1 break-all text-[var(--sw-muted)]">{customer.email}</p>}
           </Card>
-          {customer.delivery && (
-            <Card title={t('delivery')}>
-              <DescriptionList items={[
-                [t('wilaya'), [customer.delivery.wilayaCode, customer.delivery.wilayaName].filter(Boolean).join(' · ')],
-                [t('commune'), customer.delivery.communeName || customer.delivery.communeCode],
-                [t('deliveryMethod'), customer.delivery.deliveryType && raw(`commerce.${customer.delivery.deliveryType}`)],
-                [t('address'), customer.delivery.address || customer.delivery.office?.name],
-              ]} />
+          {(data.addresses?.length > 0 || customer.delivery) && (
+            <Card title={t('deliveryAddresses')}>
+              {data.addresses?.length > 0 ? (
+                <ul className="grid gap-2">{data.addresses.map((a, i) => (
+                  <li key={i} className="rounded-lg border border-[var(--sw-line)] p-2.5 text-[13px]">
+                    <p className="font-semibold">{[a.wilayaName, a.communeName].filter(Boolean).join(' · ')}</p>
+                    <p className="sw-sub">{a.deliveryType === 'stopDesk' ? `${raw('commerce.stopDesk')} · ${a.office?.name || ''}` : a.address}</p>
+                    <p className="sw-sub">{t('usedTimes', { count: a.uses })} · {f.date(a.lastUsedAt, false)}</p>
+                  </li>
+                ))}</ul>
+              ) : (
+                <DescriptionList items={[
+                  [t('wilaya'), [customer.delivery.wilayaCode, customer.delivery.wilayaName].filter(Boolean).join(' · ')],
+                  [t('commune'), customer.delivery.communeName || customer.delivery.communeCode],
+                  [t('deliveryMethod'), customer.delivery.deliveryType && raw(`commerce.${customer.delivery.deliveryType}`)],
+                  [t('address'), customer.delivery.address || customer.delivery.office?.name],
+                ]} />
+              )}
             </Card>
           )}
           {form && (

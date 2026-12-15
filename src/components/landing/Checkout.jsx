@@ -62,6 +62,9 @@ export default function Checkout({
   const [customer, setCustomer] = useState(restored?.body?.customer || { name: "", phone: "" });
   const [delivery, setDelivery] = useState({ ...emptyDelivery, ...restored?.body?.delivery });
   const [website, setWebsite] = useState("");
+  const [promo, setPromo] = useState(restored?.body?.discountCode || "");
+  const [promoOpen, setPromoOpen] = useState(Boolean(restored?.body?.discountCode));
+  const promoCode = promo.trim().toUpperCase();
   const active = !completed && !pending && product.variants.some(v => v.available);
   const wilayas = useCheckoutResource("wilayas", active ? [] : null);
   const communes = useCheckoutResource("communes", active && delivery.wilayaCode ? [delivery.wilayaCode] : null);
@@ -84,10 +87,33 @@ export default function Checkout({
   const cart = active && sellable && valid.wilayaCode && valid.communeCode && valid.deliveryType && valid.address && valid.officeCode
     ? { items: [{ productId: product._id, variantId: variant.id, quantity }],
       delivery: { wilayaCode: delivery.wilayaCode, communeCode: delivery.communeCode, deliveryType: delivery.deliveryType,
-        ...(delivery.deliveryType === "home" ? { address: delivery.address.trim() } : { officeCode: office.code }) } }
+        ...(delivery.deliveryType === "home" ? { address: delivery.address.trim() } : { officeCode: office.code }) },
+      ...(promoCode ? { discountCode: promoCode } : {}) }
     : null;
   const quoted = useCheckoutResource("quote", cart);
   const quote = quoted.data;
+  const promoInvalid = Boolean(promoCode && quote?.discountError);
+  // Abandoned checkout: sent only once a valid phone number and a product are
+  // chosen (never for anonymous visitors); the store may call back. Records
+  // expire after 30 days on the server.
+  useEffect(() => {
+    if (!active || !phone || !variant?.id) return undefined;
+    const timer = setTimeout(() => {
+      let token;
+      try {
+        token = sessionStorage.getItem("sanwater-checkout-token") || crypto.randomUUID();
+        sessionStorage.setItem("sanwater-checkout-token", token);
+      } catch { token = crypto.randomUUID(); }
+      commerce("/checkout/session", "post", {
+        token, phone: customer.phone, name: customer.name.trim(),
+        items: [{ productId: product._id, variantId: variant.id, quantity: quantity || 1, name: product.name || product.productId }],
+        delivery: { wilayaCode: delivery.wilayaCode, communeCode: delivery.communeCode, deliveryType: delivery.deliveryType },
+        ...(quote?.financials?.total ? { estimate: quote.financials.total } : {}),
+        landingPage: window.location.pathname,
+      }, undefined, guestRequest()).catch(() => {});
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [active, phone, variant?.id, quantity, customer.name, customer.phone, delivery.wilayaCode, delivery.communeCode, delivery.deliveryType, quote?.financials?.total, product._id, product.name, product.productId]);
   useLayoutEffect(() => { onQuoteChange(quote || null); }, [quote, onQuoteChange]);
   useEffect(() => { onBusyChange(Boolean(pending) || busy); }, [pending, busy, onBusyChange]);
   useEffect(() => {
@@ -181,7 +207,7 @@ export default function Checkout({
       form.current?.querySelector("#" + firstInvalid)?.focus();
       return;
     }
-    if (!cart || !quote?.quoteFingerprint || quoted.loading) return;
+    if (!cart || !quote?.quoteFingerprint || quoted.loading || promoInvalid) return;
     const body = { ...cart, customer: { name: customer.name.trim(), phone },
       expectedQuote: quote.quoteFingerprint, source: "landing", website };
     const signature = JSON.stringify(body);
@@ -255,6 +281,12 @@ export default function Checkout({
       {textField("phone", ec("phone"), { type: "tel", dir: "ltr", inputMode: "tel", autoComplete: "tel", maxLength: 30 })}
       <div className="sw-trap" aria-hidden="true"><input name="website" type="text" tabIndex={-1} autoComplete="off" aria-label="Website"
         value={website} onChange={e => setWebsite(e.target.value)} /></div>
+      {promoOpen ? (
+        <Field name="discountCode" label={c("promoLabel")} issue={promoInvalid ? c("promoInvalid") : ""} hint={promoCode && quote?.financials?.discounts?.length ? c("promoApplied") : ""}>
+          <input id="discountCode" name="discountCode" type="text" dir="ltr" autoComplete="off" maxLength={40} value={promo}
+            aria-invalid={promoInvalid || undefined} onChange={e => setPromo(e.target.value)} />
+        </Field>
+      ) : <button type="button" className="sw-text-action" onClick={() => setPromoOpen(true)}>{c("promoToggle")}</button>}
     </fieldset>
     <h2>{c("summary")}</h2>
     <dl className="sw-totals">
@@ -268,7 +300,7 @@ export default function Checkout({
     {issue && <p className="sw-problem" role="alert">{c(issue)}</p>}
     {quoted.error && <div className="sw-note" role="alert">{c(quoted.error)} <button type="button" className="sw-text-action" onClick={quoted.retry}>{c("retry")}</button></div>}
     {!quote && !quoted.error && <p className="sw-note" role="status">{c(!sellable ? "variantError" : quoted.loading ? "quoting" : "awaitingDelivery")}</p>}
-    <button type="submit" id="landing-submit" className="sw-place" disabled={busy || quoted.loading || !sellable || Boolean(quoted.error)}>
+    <button type="submit" id="landing-submit" className="sw-place" disabled={busy || quoted.loading || !sellable || Boolean(quoted.error) || promoInvalid}>
       {c(busy ? "submitting" : "submit")} <ArrowRight size={18} aria-hidden="true" />
     </button>
   </form>;

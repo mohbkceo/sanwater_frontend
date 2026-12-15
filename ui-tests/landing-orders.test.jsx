@@ -98,15 +98,18 @@ it("shows tab counts and requests the selected status view", async () => {
   commerce.mockImplementation(async (path) => {
     requests.push(path);
     if (path === "/staff") return [];
-    if (path.startsWith("/orders/counts")) return { ...counts, all: 7, byStatus: { NEW: 3, DELIVERED: 4 }, processing: 2 };
+    if (path.startsWith("/orders/counts")) return { ...counts, all: 7, byStatus: { NEW: 3, DELIVERED: 4 }, new: 3, preparing: 2 };
     return { orders: [], count: 0 };
   });
   open();
-  const tab = await screen.findByRole("tab", { name: new RegExp(`^${o.status_NEW}\\s*3$`) });
+  // Default tabs are operational stages (views) plus a few lifecycle statuses.
+  const tab = await screen.findByRole("tab", { name: new RegExp(`^${o.view_new}\\s*3$`) });
   fireEvent.click(tab);
-  await waitFor(() => expect(requests.some((path) => path.startsWith("/orders?") && query(path).get("commercialStatus") === "NEW")).toBe(true));
-  fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${o.view_processing}\\s*2$`) }));
-  await waitFor(() => expect(requests.some((path) => path.startsWith("/orders?") && query(path).get("view") === "processing" && !query(path).has("commercialStatus"))).toBe(true));
+  await waitFor(() => expect(requests.some((path) => path.startsWith("/orders?") && query(path).get("view") === "new" && !query(path).has("commercialStatus"))).toBe(true));
+  fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${o.view_preparing}\\s*2$`) }));
+  await waitFor(() => expect(requests.some((path) => path.startsWith("/orders?") && query(path).get("view") === "preparing")).toBe(true));
+  fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${o.status_DELIVERED}\\s*4$`) }));
+  await waitFor(() => expect(requests.some((path) => path.startsWith("/orders?") && query(path).get("commercialStatus") === "DELIVERED" && !query(path).has("view"))).toBe(true));
 });
 
 it("sends the server-allowed confirmation with its order revision and refreshes the status", async () => {

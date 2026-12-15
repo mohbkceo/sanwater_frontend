@@ -26,7 +26,7 @@ import UserProfile from './dashboard/pages/UserProfile'
 import B2BQuotationsPage from './dashboard/pages/B2BQuotationsPage'
 import PermissionGuard from '@/components/shared_uis/PermissionGuard'
 import ShippingPricesPage from './products/ShippingPricesPage'
-import { Orders, OrderDetails, NewOrder, EditOrder } from './ecommerce/Orders'
+import { Orders, OrderDetails, NewOrder, EditOrder, EditDraft } from './ecommerce/Orders'
 import { Customers, CustomerDetail, Settings as CommerceSettings } from './ecommerce/Operations'
 import CommerceImports from './ecommerce/Imports'
 import { commerce } from '@/services/ecommerce'
@@ -39,11 +39,31 @@ import { CommerceEntry } from '@/components/dashboard/Sidebar'
 const IntelligenceDomain = React.lazy(() => import('./dashboard/pages/IntelligenceDomain'))
 const SubjectIntelligence = React.lazy(() => import('./dashboard/pages/SubjectIntelligence'))
 const CommerceAnalytics = React.lazy(() => import('./ecommerce/CommerceAnalytics'))
+// Operations workspaces (loaded on demand).
+const ActionCenter = React.lazy(() => import('./ecommerce/ActionCenter'))
+const Confirmation = React.lazy(() => import('./ecommerce/Confirmation'))
+const Logistics = React.lazy(() => import('./ecommerce/Logistics'))
+const ManifestPrint = React.lazy(() => import('./ecommerce/Logistics').then((m) => ({ default: m.ManifestPrint })))
+const Returns = React.lazy(() => import('./ecommerce/Returns'))
+const ReturnDetail = React.lazy(() => import('./ecommerce/Returns').then((m) => ({ default: m.ReturnDetail })))
+const Settlements = React.lazy(() => import('./ecommerce/Settlements'))
+const NewSettlement = React.lazy(() => import('./ecommerce/Settlements').then((m) => ({ default: m.NewSettlement })))
+const SettlementDetail = React.lazy(() => import('./ecommerce/Settlements').then((m) => ({ default: m.SettlementDetail })))
+const Drafts = React.lazy(() => import('./ecommerce/Drafts'))
+const Abandoned = React.lazy(() => import('./ecommerce/Drafts').then((m) => ({ default: m.Abandoned })))
+const Inventory = React.lazy(() => import('./ecommerce/Inventory'))
+const Discounts = React.lazy(() => import('./ecommerce/Discounts'))
+const Marketing = React.lazy(() => import('./ecommerce/Marketing'))
 const catalogRead = [PERMISSIONS.PRODUCTS.VIEW, PERMISSIONS.PRODUCTS.MANAGE]
 
 
 const CreateEditNewsPage = React.lazy(() => import('./dashboard/pages/News/CreateEditNewsPage'))
 const routeFallback = <div className="h-24 motion-safe:animate-pulse rounded-lg bg-slate-100" aria-busy="true" />
+const lazyPage = (Component, permission) => {
+  const page = <React.Suspense fallback={routeFallback}><Component /></React.Suspense>
+  return permission ? <PermissionGuard permission={permission}>{page}</PermissionGuard> : page
+}
+const E = PERMISSIONS.ECOMMERCE
 
 function BusinessReport() {
   const { domain } = useParams()
@@ -101,6 +121,21 @@ function SanWaterGroupMain() {
         <Route path="ecommerce/imports" element={<PermissionGuard permission={PERMISSIONS.ECOMMERCE.IMPORT}><CommerceImports /></PermissionGuard>} />
         <Route path="ecommerce/reports" element={<LegacyCommerceReports />} />
         <Route path="ecommerce/settings" element={<PermissionGuard permission={PERMISSIONS.ECOMMERCE.VIEW}><CommerceSettings /></PermissionGuard>} />
+        <Route path="ecommerce/actions" element={lazyPage(ActionCenter, E.VIEW)} />
+        <Route path="ecommerce/confirmation" element={lazyPage(Confirmation, E.CONFIRM)} />
+        <Route path="ecommerce/shipping" element={lazyPage(Logistics, [E.SHIP, E.FULFILL])} />
+        <Route path="ecommerce/shipping/manifests/:id" element={lazyPage(ManifestPrint, E.VIEW)} />
+        <Route path="ecommerce/returns" element={lazyPage(Returns, E.VIEW)} />
+        <Route path="ecommerce/returns/:id" element={lazyPage(ReturnDetail, E.VIEW)} />
+        <Route path="ecommerce/settlements" element={lazyPage(Settlements, E.FINANCE)} />
+        <Route path="ecommerce/settlements/new" element={lazyPage(NewSettlement, E.FINANCE)} />
+        <Route path="ecommerce/settlements/:id" element={lazyPage(SettlementDetail, E.FINANCE)} />
+        <Route path="ecommerce/drafts" element={lazyPage(Drafts, E.CREATE)} />
+        <Route path="ecommerce/drafts/:id" element={<PermissionGuard permission={E.CREATE}><EditDraft /></PermissionGuard>} />
+        <Route path="ecommerce/abandoned" element={lazyPage(Abandoned, E.CUSTOMERS)} />
+        <Route path="ecommerce/inventory" element={lazyPage(Inventory, [PERMISSIONS.PRODUCTS.VIEW, PERMISSIONS.PRODUCTS.MANAGE, E.INVENTORY])} />
+        <Route path="ecommerce/discounts" element={lazyPage(Discounts, [E.DISCOUNTS, E.VIEW, PERMISSIONS.PRODUCTS.MANAGE])} />
+        <Route path="ecommerce/marketing" element={lazyPage(Marketing, [E.MARKETING, E.REPORTS, PERMISSIONS.ANALYTICS.MARKETING])} />
         <Route path={SANWATERGROUPROUTES.products.list.subPath} element={<PermissionGuard permission={catalogRead}><ProductsListPage /></PermissionGuard>} />
         <Route path={SANWATERGROUPROUTES.products.shipping.subPath} element={<PermissionGuard permission={PERMISSIONS.PRODUCTS.MANAGE}><ShippingPricesPage /></PermissionGuard>} />
         <Route path={SANWATERGROUPROUTES.products.create.subPath} element={<PermissionGuard permission={PERMISSIONS.PRODUCTS.MANAGE}><CreateProductPage /></PermissionGuard>} />

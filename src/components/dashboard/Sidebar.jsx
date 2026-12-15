@@ -14,7 +14,7 @@ export function CommerceEntry() {
   const { can, loading } = usePermissions();
   const { search } = useLocation();
   if (loading) return null;
-  const items = navigationSections.find((s) => s.key === "ecommerce").items;
+  const items = navigationSections.find((s) => s.key === "store").items;
   const destination = items.find(([, , permission]) => can(permission))?.[1];
   const all = [...new Set(items.flatMap(([, , permission]) => permission))];
   return destination ? (

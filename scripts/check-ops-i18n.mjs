@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { opsTranslations } from '../src/lib/i18n_ops.js';
-import { STATUSES, VIEWS, ACTION_KEY, OUTCOME_KEY } from '../src/components/admin/orderMeta.js';
+import { STATUSES, VIEWS, ACTION_KEY, OUTCOME_KEY, DIMENSIONS, ISSUE_TYPES, RETURN_REASONS, RETURN_STATUSES, INSPECTION_DECISIONS, ITEM_CONDITIONS, VIEW_TEMPLATES, MANUAL_STAGES } from '../src/components/admin/orderMeta.js';
+import { ROLE_TEMPLATES } from '../src/configs/roleTemplates.js';
 
 const root = path.resolve('src');
 const files = [];
@@ -37,6 +38,37 @@ const dynamic = [
   ...['addProduct', 'viewNewOrders', 'manageStock', 'manageShipping', 'createOrder'],
   ...['editShipment', 'addTracking', 'markImportant', 'unmarkImportant', 'in2h', 'tomorrow', 'in3days', 'confirmRefund', 'refusedBody', 'refusedNoCancelBody'],
 ];
+// Operations V2 keys built at runtime.
+dynamic.push(
+  ...Object.entries(DIMENSIONS).flatMap(([dimension, values]) => values.map((v) => `d_${dimension}_${v}`)),
+  ...Object.keys(DIMENSIONS).map((d) => `dim_${d}`),
+  ...['confirmationStatus', 'fulfillmentStatus', 'deliveryStatus', 'paymentStatus', 'returnStatus', 'settlementStatus', 'hold', 'agency'].map((k) => `filter_${k}`),
+  ...['confirmation', 'fulfillment', 'delivery', 'return', 'settlement'].map((k) => `col_${k}`),
+  ...ISSUE_TYPES.map((k) => `issue_${k}`), ...RETURN_REASONS.map((k) => `rreason_${k}`), 'rreason_REFUSED_DELIVERY', 'rreason_FAILED_DELIVERY',
+  ...RETURN_STATUSES.map((k) => `rstatus_${k}`), ...['RETURN', 'EXCHANGE', 'DELIVERY_RETURN'].map((k) => `rtype_${k}`),
+  ...INSPECTION_DECISIONS.map((k) => `decision_${k}`), 'decision_PENDING', ...ITEM_CONDITIONS.map((k) => `cond_${k}`), 'cond_UNKNOWN',
+  ...['CREATED', 'APPROVE', 'APPROVED', 'REJECT', 'SHIP', 'RECEIVE', 'STARTINSPECTION', 'INSPECT', 'CANCEL', 'REPLACEMENT_CREATED'].map((k) => `rev_${k}`),
+  ...['ACCEPTED', 'PARTIAL', 'REJECTED', 'PENDING'].map((k) => `inspect_${k}`), ...['STORE', 'CUSTOMER', 'AGENCY'].map((k) => `paidBy_${k}`),
+  ...VIEW_TEMPLATES.map(([key]) => key), ...[...new Set(Object.values(MANUAL_STAGES).flat())].map((k) => `setStage_${k}`),
+  ...['AWAITING_STOCK', 'AWAITING_PRODUCTION', 'PACKED'].map((k) => `stage_${k}`),
+  ...['callbacksDue', 'overdueConfirmation', 'awaitingConfirmation', 'retryDue', 'onHold', 'awaitingStock', 'fulfillmentDelay', 'toPrepare', 'readyToShip', 'failedDeliveries', 'deliveryExceptions', 'openIssues', 'returnRequests', 'returnInspection', 'legacyInspection', 'returnsInTransit', 'refundPending', 'collectionPending', 'settlementDue', 'settlementDiscrepancies', 'outOfStock', 'lowStock', 'abandonedCheckouts', 'unassigned'].flatMap((k) => [`task_${k}`, `taskHint_${k}`]),
+  'priority_critical', ...['ready', 'inDelivery', 'failed', 'returning', 'manifests'].map((k) => `ship_${k}`), ...['ready', 'inDelivery', 'failed', 'returning'].map((k) => `shipEmpty_${k}`),
+  ...['requested', 'progress', 'inspect', 'completed', 'closed'].map((k) => `rgroup_${k}`), ...['outstanding', 'history', 'discrepancies'].map((k) => `settle_${k}`),
+  ...['BALANCED', 'DISCREPANCY'].map((k) => `settleStatus_${k}`), ...['BANK_TRANSFER', 'CASH', 'CHEQUE', 'OTHER'].map((k) => `method_${k}`),
+  ...['OPEN', 'CONTACTED', 'RECOVERED', 'DISMISSED'].map((k) => `abandoned_${k}`),
+  ...['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK', 'UNTRACKED'].map((k) => `stock_${k}`), ...['RECEIVED', 'COUNT', 'CORRECTION', 'DAMAGED', 'LOST', 'THEFT', 'PRODUCTION', 'RETURN', 'OTHER'].map((k) => `adjust_${k}`),
+  ...['RESERVE', 'RELEASE', 'RESTOCK', 'ADJUST', 'INITIAL', 'QUARANTINE', 'DAMAGED', 'DISCARD'].map((k) => `mv_${k}`), 'quarantined', 'damaged', 'discarded',
+  ...['PERCENTAGE', 'FIXED', 'FREE_SHIPPING', 'SHIPPING_FIXED'].map((k) => `dtype_${k}`), ...['ALL', 'PRODUCTS', 'FAMILIES'].map((k) => `applies_${k}`),
+  ...['ACTIVE', 'SCHEDULED', 'EXPIRED', 'EXHAUSTED', 'DISABLED'].map((k) => `dstatus_${k}`), ...['online', 'admin'].map((k) => `channel_${k}`),
+  ...['campaigns', 'sources', 'landing', 'spend'].map((k) => `mkt_${k}`),
+  ...['all', 'new', 'returning', 'highValue', 'inactive', 'unresolved', 'followUp'].map((k) => `seg_${k}`), ...['new', 'returning', 'highValue', 'inactive', 'unresolved', 'followUp'].map((k) => `segHint_${k}`),
+  ...['confirmationHours', 'retryHours', 'maxAttempts', 'fulfillmentDays', 'settlementDays', 'inspectionDays', 'lowStock', 'highValueCustomer', 'inactiveCustomerDays'].flatMap((k) => [`th_${k}`, `thHint_${k}`]),
+  ...['h', 'd', 'DZD'].map((k) => `unit_${k}`), ...['overdueConfirmation', 'callbacks', 'fulfillmentDelays', 'failedDeliveries', 'returnInspection', 'settlements', 'lowStock', 'abandonedCheckouts'].map((k) => `rem_${k}`),
+  ...Object.keys(ROLE_TEMPLATES).map((k) => `role_${k}`), 'roleTemplate', 'roleTemplateCustom', 'roleTemplateHint',
+  ...['customers', 'finance'].map((k) => `atab_${k}`), 'defNetRevenue', 'defProfit', 'defRemitted',
+  ...['DISCOUNT_CODE_INVALID', 'DISCOUNT_CODE_NOT_ELIGIBLE'].map((k) => `discountError_${k}`),
+  'actReleaseHold', 'actStockAvailable', 'actUpdateDelivery', 'actFollowUpDelivery', 'actRecordCollection', 'actInspectReturn', 'actReceiveReturn', 'refund',
+);
 for (const key of dynamic) used.add(key);
 let missing = 0;
 for (const lang of ['en', 'fr', 'ar']) for (const key of used) if (typeof opsTranslations[lang][key] !== 'string') { missing++; console.log(`missing ${lang}.${key}`); }

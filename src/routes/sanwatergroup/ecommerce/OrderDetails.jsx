@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   AlertTriangle, ArrowRight, Ban, Calendar, CheckCircle2, CircleDot, Copy, CreditCard, Edit3, Factory, Flag, MessageCircle,
-  MessageSquare, Package, PackageCheck, Phone, PhoneOff, RotateCcw, Truck, UserPlus, Wrench,
+  MessageSquare, Package, PackageCheck, Phone, PhoneOff, RotateCcw, Truck, UserPlus, Wrench, Hand, Boxes, ArrowLeftRight, Wallet, Undo2,
 } from 'lucide-react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { commerceRoutes } from '@/configs/routes/routesConfig';
@@ -15,8 +15,10 @@ import {
   Badge, Banner, Card, ConfirmDialog, DescriptionList, Dialog, Field, Ltr, Page, copyText, displayPhone, useFormat, useOps,
 } from '@/components/admin/ui';
 import {
-  ACTION_KEY, CONFIRMATION_OUTCOMES, EXCEPTION_TARGETS, OUTCOME_KEY, REASON_TARGETS, lastOrdersQuery, nextStep, statusKey,
+  ACTION_KEY, CONFIRMATION_OUTCOMES, EXCEPTION_TARGETS, ISSUE_TYPES, MANUAL_STAGES, OUTCOME_KEY, REASON_TARGETS, RETURN_TONE, dimKey, lastOrdersQuery, nextStep, statusKey,
 } from '@/components/admin/orderMeta';
+import { DeliveryDialog, DimensionBadge, DimensionSummary, HoldDialog, ReturnDialog } from '@/components/admin/opsUi';
+import { commerce } from '@/services/ecommerce';
 import { nextOrder, orderAction } from '@/components/admin/orderApi';
 import { AssignDialog, PaymentBadge, StatusBadge } from './OrdersList';
 
@@ -43,6 +45,15 @@ export default function OrderDetails() {
   const query = useMemo(() => lastOrdersQuery(), []);
   const staffName = useMemo(() => new Map((staff.data || []).map((u) => [String(u._id), u.fullName])), [staff.data]);
   const history = useRemote(o?.customerId && can('ecommerce.customers') ? `/customers/${o.customerId}?limit=5` : null);
+  const returnsList = useRemote(o?.returnIds?.length ? `/returns?orderId=${o._id}&limit=20` : null);
+  const [search, setSearch] = useSearchParams();
+  // Deep link from a return: open the refund dialog once.
+  useEffect(() => {
+    if (search.get('refund') && o && (o.availableOperations || []).includes('payment')) {
+      setDialog({ kind: 'payment', paymentKind: 'refunded' });
+      setSearch((cur) => { const next = new URLSearchParams(cur); next.delete('refund'); return next; }, { replace: true });
+    }
+  }, [search, o, setSearch]);
 
   useEffect(() => {
     let active = true;
@@ -91,14 +102,22 @@ export default function OrderDetails() {
     if (!step) return;
     if (step.type === 'shipment') setDialog({ kind: 'shipment', thenShip: true });
     else if (step.type === 'operation') act({ action: step.action }, t('toastSaved'));
-    else transition(step.target, undefined, { advance: step.target === 'CONFIRMED' });
+    else if (step.type === 'stage') act({ action: 'fulfillmentStage', stage: step.stage }, t('toastSaved'));
+    else if (step.type === 'delivery') setDialog({ kind: 'delivery', initial: step.status || (o.commercialStatus === 'SHIPPED' ? 'DELIVERED' : o.commercialStatus === 'OUT_FOR_DELIVERY' ? 'DELIVERED' : undefined) });
+    else if (step.type === 'payment') setDialog({ kind: 'payment', paymentKind: 'collected' });
+    else if (step.type === 'refund') setDialog({ kind: 'payment', paymentKind: 'refunded' });
+    else if (step.type === 'inspect') {
+      const open = (returnsList.data?.returns || []).find((r) => ['RECEIVED', 'INSPECTING'].includes(r.status));
+      navigate(open ? `${commerceRoutes.returns}/${open._id}` : `${commerceRoutes.returns}?status=RECEIVED,INSPECTING`);
+    } else transition(step.target, undefined, { advance: step.target === 'CONFIRMED' });
   }
+  const stages = (MANUAL_STAGES[o.commercialStatus] || []).filter((stage) => stage !== o.fulfillment?.stage && (stage !== 'AWAITING_PRODUCTION' || o.fulfillment?.requiresProduction));
 
   return (
     <Page
       width="wide"
       title={<Ltr>{o.orderNumber}</Ltr>}
-      titleMeta={<><StatusBadge status={o.commercialStatus} /><PaymentBadge order={o} />{o.important && <Badge tone="critical">{t('important')}</Badge>}</>}
+      titleMeta={<><StatusBadge status={o.commercialStatus} /><PaymentBadge order={o} />{o.hold?.active && <Badge tone="warning">{t('onHold')}</Badge>}{o.important && <Badge tone="critical">{t('important')}</Badge>}</>}
       subtitle={<>{f.date(o.createdAt)} · {t('fromSource', { source: raw(`commerce.${o.source}`) })}{o.createdBy && staffName.get(String(o.createdBy)) ? ` · ${t('createdBy', { name: staffName.get(String(o.createdBy)) })}` : ''}</>}
       secondaryActions={<>
         <button type="button" className="sw-btn" onClick={goNext} disabled={!next} title={next ? t('nextOrderTitle', { number: next.orderNumber }) : t('noNextOrder')}>
@@ -108,6 +127,11 @@ export default function OrderDetails() {
           {isNew && can('ecommerce.edit') && ops.includes('edit') && <Link to={`${commerceRoutes.orders}/${o._id}/edit`}><Edit3 aria-hidden="true" />{t('editOrder')}</Link>}
           {secondaryTransitions.map((target) => <button key={target} type="button" disabled={busy} onClick={() => transition(target)}><CircleDot aria-hidden="true" />{t(ACTION_KEY[target])}</button>)}
           {ops.includes('shipment') && <button type="button" onClick={() => setDialog({ kind: 'shipment' })}><Truck aria-hidden="true" />{(o.shipment?.trackingNumber ? t('editShipment') : t('actRegisterShipment'))}</button>}
+          {ops.includes('delivery') && <button type="button" onClick={() => setDialog({ kind: 'delivery' })}><Truck aria-hidden="true" />{t('updateDelivery')}</button>}
+          {ops.includes('fulfillmentStage') && stages.map((stage) => <button key={stage} type="button" disabled={busy} onClick={() => act({ action: 'fulfillmentStage', stage }, t('toastSaved'))}><Boxes aria-hidden="true" />{t(`setStage_${stage}`)}</button>)}
+          {o.commercialStatus === 'DELIVERED' && can('ecommerce.returns') && <button type="button" onClick={() => setDialog({ kind: 'return' })}><Undo2 aria-hidden="true" />{t('createReturn')}</button>}
+          {ops.includes('hold') && <button type="button" onClick={() => setDialog({ kind: 'hold' })}><Hand aria-hidden="true" />{t('putOnHold')}</button>}
+          {ops.includes('release') && <button type="button" disabled={busy} onClick={() => act({ action: 'release' }, t('toastSaved'))}><Hand aria-hidden="true" />{t('actReleaseHold')}</button>}
           {ops.includes('payment') && <button type="button" onClick={() => setDialog({ kind: 'payment', paymentKind: 'collected' })}><CreditCard aria-hidden="true" />{t('recordPayment')}</button>}
           {ops.includes('important') && <button type="button" disabled={busy} onClick={() => act({ action: 'important', important: !o.important }, t('toastSaved'))}><Flag aria-hidden="true" />{(o.important ? t('unmarkImportant') : t('markImportant'))}</button>}
           {ops.includes('issue') && <button type="button" onClick={() => setDialog({ kind: 'issue' })}><AlertTriangle aria-hidden="true" />{t('reportIssue')}</button>}
@@ -123,9 +147,11 @@ export default function OrderDetails() {
       primaryAction={step && <button type="button" className="sw-btn sw-btn-primary" disabled={busy} onClick={runStep}>{t(step.label)}</button>}
     >
       {failure && <Banner tone="critical" title={failure} onDismiss={() => setFailure('')} />}
+      {o.hold?.active && <Banner tone="warning" title={t('orderOnHold')} action={ops.includes('release') && <button type="button" className="sw-btn sw-btn-sm" disabled={busy} onClick={() => act({ action: 'release' }, t('toastSaved'))}>{t('actReleaseHold')}</button>}>{o.hold.reason}{o.hold.by && staffName.get(String(o.hold.by)) ? ` — ${staffName.get(String(o.hold.by))}` : ''}</Banner>}
       {openIssues.some((i) => i.blocking || i.severity === 'CRITICAL') && <Banner tone="warning" title={t('blockedByIssue')}>{t('blockedByIssueHint')}</Banner>}
       {o.fulfillment?.stage === 'LEGACY_UNINITIALIZED' && <Banner tone="warning" title={t('legacyOrder')} />}
 
+      <Card title={t('situation')} actions={step && <span className="sw-sub">{t('nextStepIs', { step: t(step.label) })}</span>}><DimensionSummary order={o} /></Card>
       <div className="sw-columns">
         <div>
           {isNew && ops.includes('confirmation') && (
@@ -171,9 +197,20 @@ export default function OrderDetails() {
                 <div><dt>{t('paidOnline')}</dt><dd>{f.money(o.payment?.paid)}</dd></div>
                 <div><dt>{t('collected')}</dt><dd>{f.money(o.payment?.collected)}</dd></div>
                 {o.payment?.refunded > 0 && <div><dt>{t('refunded')}</dt><dd>−{f.money(o.payment.refunded)}</dd></div>}
+                {o.payment?.refundDue > 0 && <div className="text-[var(--sw-warning)]"><dt>{t('refundDueLabel')}</dt><dd>{f.money(o.payment.refundDue)}</dd></div>}
                 <div className="sw-total-strong"><dt>{t('outstanding')}</dt><dd>{f.money(o.outstandingBalance)}</dd></div>
               </dl>
             </div>
+            {o.settlement?.status && (
+              <div className="sw-card-section">
+                <p className="sw-card-subtitle flex items-center gap-2"><Wallet size={14} aria-hidden="true" />{t('dim_settlement')} <DimensionBadge dimension="settlement" value={o.dimensions?.settlement} /></p>
+                <dl className="sw-amounts">
+                  {o.settlement.expected != null && <div><dt>{t('expectedRemittance')}</dt><dd>{f.money(o.settlement.expected)}</dd></div>}
+                  <div><dt>{t('agencyRemitted')}</dt><dd>{f.money(o.settlement.received || 0)}</dd></div>
+                  {o.settlement.fees != null && <div><dt>{t('agencyFees')}</dt><dd>{f.money(o.settlement.fees)}</dd></div>}
+                </dl>
+              </div>
+            )}
             {ops.includes('payment') && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {o.outstandingBalance > 0 && !['CANCELLED', 'RETURNED'].includes(o.commercialStatus) && <button type="button" className="sw-btn sw-btn-sm" onClick={() => setDialog({ kind: 'payment', paymentKind: 'collected' })}>{t('recordPayment')}</button>}
@@ -201,6 +238,22 @@ export default function OrderDetails() {
             )}
           </Card>
 
+          {(returnsList.data?.returns?.length > 0 || o.exchangeOf || o.exchangeOrderIds?.length > 0) && (
+            <Card title={t('returnsAndExchanges')}>
+              <ul className="grid gap-2">
+                {(returnsList.data?.returns || []).map((r) => (
+                  <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                    <Link className="sw-link" to={`${commerceRoutes.returns}/${r._id}`}><Ltr>{r.number}</Ltr></Link>
+                    <span className="sw-sub">{t(`rtype_${r.type}`)} · {r.lines.reduce((n, l) => n + l.quantity, 0)} {t('units')}</span>
+                    <Badge tone={RETURN_TONE(r.status)}>{t(`rstatus_${r.status}`)}</Badge>
+                  </li>
+                ))}
+                {o.exchangeOf && <li className="flex items-center gap-2 text-[13px]"><ArrowLeftRight size={14} aria-hidden="true" />{t('replacementFor')} <Link className="sw-link" to={`${commerceRoutes.orders}/${o.exchangeOf}`}>{t('viewOrder')}</Link></li>}
+                {(o.exchangeOrderIds || []).map((oid) => <li key={oid} className="flex items-center gap-2 text-[13px]"><ArrowLeftRight size={14} aria-hidden="true" />{t('replacementOrder')} <Link className="sw-link" to={`${commerceRoutes.orders}/${oid}`}>{t('viewOrder')}</Link></li>)}
+              </ul>
+            </Card>
+          )}
+
           <Card title={t('delivery')} actions={ops.includes('shipment') && <button type="button" className="sw-btn sw-btn-plain sw-btn-sm" onClick={() => setDialog({ kind: 'shipment' })}>{(o.shipment?.trackingNumber ? t('edit') : t('addTracking'))}</button>}>
             <DescriptionList items={[
               [t('wilaya'), [o.delivery?.wilayaCode, o.delivery?.wilayaName].filter(Boolean).join(' · ')],
@@ -211,7 +264,15 @@ export default function OrderDetails() {
               [t('agency'), o.shipment?.agency],
               [t('tracking'), o.shipment?.trackingNumber && <span className="inline-flex items-center gap-1"><Ltr>{o.shipment.trackingNumber}</Ltr><button type="button" className="sw-icon-btn" onClick={() => copyText(o.shipment.trackingNumber, t('copied'))} aria-label={t('copyTracking')}><Copy size={13} aria-hidden="true" /></button></span>],
               [t('carrierStatus'), o.shipment?.externalState],
+              o.shipment?.cost != null && [t('shippingCost'), f.money(o.shipment.cost)],
+              o.shipment?.rescheduledFor && [t('rescheduledFor'), f.date(o.shipment.rescheduledFor)],
             ]} />
+            {o.shipment?.history?.length > 0 && (
+              <details className="sw-card-section text-[12.5px]">
+                <summary className="sw-link w-fit">{t('deliveryHistory', { count: o.shipment.history.length })}</summary>
+                <ol className="mt-2 grid gap-1">{[...o.shipment.history].reverse().map((h, i) => <li key={`${h.at}:${i}`} className="flex justify-between gap-2"><span>{h.status === 'REGISTERED' ? t('shipmentRegistered') : t(dimKey('delivery', h.status))}{h.note && <span className="sw-muted"> · {h.note}</span>}</span><time className="sw-muted" dateTime={h.at}>{f.date(h.at)}</time></li>)}</ol>
+              </details>
+            )}
           </Card>
 
           <Card title={t('operations')}>
@@ -233,7 +294,7 @@ export default function OrderDetails() {
                   <li key={issue._id} className="rounded-lg border border-[var(--sw-line)] p-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={issue.status === 'RESOLVED' ? 'success' : issue.severity === 'CRITICAL' ? 'critical' : issue.severity === 'WARNING' ? 'warning' : 'info'}>{issue.status === 'RESOLVED' ? t('resolved') : t(`sev_${issue.severity}`)}</Badge>
-                      <strong className="text-[13px]">{issue.type}</strong>
+                      <strong className="text-[13px]">{ISSUE_TYPES.includes(issue.type) ? t(`issue_${issue.type}`) : issue.type}</strong>
                       {issue.blocking && issue.status === 'OPEN' && <Badge tone="critical" dot={false}>{t('blocking')}</Badge>}
                     </div>
                     {issue.description && <p className="mt-1 text-[13px]">{issue.description}</p>}
@@ -269,6 +330,17 @@ export default function OrderDetails() {
             if (saved && ship && saved.availableActions?.includes('SHIPPED')) await act({ action: 'transition', target: 'SHIPPED' }, t('toastStatus', { status: t(statusKey('SHIPPED')) }), { base: saved });
           }} />
       )}
+      {dialog?.kind === 'delivery' && <DeliveryDialog order={o} busy={busy} initial={dialog.initial} canCollect={can('ecommerce.payment')} onClose={() => setDialog(null)} onSave={(data) => act({ action: 'delivery', ...data }, t('toastDeliveryUpdated'))} />}
+      {dialog?.kind === 'hold' && <HoldDialog busy={busy} onClose={() => setDialog(null)} onSave={(reason) => act({ action: 'hold', reason }, t('toastOnHold'))} />}
+      {dialog?.kind === 'return' && <ReturnDialog order={o} busy={busy} canExchange={can('ecommerce.create')} onClose={() => setDialog(null)} onSave={async (body) => {
+        setBusy(true);
+        try {
+          const created = await commerce(`/orders/${o._id}/returns`, 'post', body);
+          toast.success(t('returnCreated', { number: created.number }));
+          setDialog(null);
+          navigate(`${commerceRoutes.returns}/${created._id}`);
+        } catch (e) { setFailure(message(e)); setDialog(null); } finally { setBusy(false); }
+      }} />}
       {dialog?.kind === 'payment' && <PaymentDialog order={o} kind={dialog.paymentKind} busy={busy} onClose={() => setDialog(null)} onSave={(amount, paymentKind) => act({ action: 'payment', amount, paymentKind }, t('toastPayment'))} />}
       {dialog?.kind === 'issue' && <IssueDialog busy={busy} onClose={() => setDialog(null)} onSave={(issue) => act({ action: 'issue', ...issue }, t('toastSaved'))} />}
       {dialog?.kind === 'assign' && <AssignDialog staff={staff.data || []} busy={busy} current={o.assignment} onClose={() => setDialog(null)} onAssign={(assignment) => act({ action: 'assign', assignment }, t('toastAssigned'))} />}
@@ -340,7 +412,7 @@ function ConfirmationCard({ order, busy, canConfirm, onConfirm, onOutcome, autoN
   );
 }
 
-const EVENT_ICON = { CREATED: PackageCheck, transition: CircleDot, confirmation: Phone, note: MessageSquare, assign: UserPlus, important: Flag, issue: AlertTriangle, resolve: Wrench, shipment: Truck, payment: CreditCard, restock: RotateCcw, productionStart: Factory, productionFinish: Factory, edit: Edit3 };
+const EVENT_ICON = { CREATED: PackageCheck, transition: CircleDot, confirmation: Phone, note: MessageSquare, assign: UserPlus, important: Flag, issue: AlertTriangle, resolve: Wrench, shipment: Truck, delivery: Truck, payment: CreditCard, restock: RotateCcw, productionStart: Factory, productionFinish: Factory, edit: Edit3, hold: Hand, release: Hand, fulfillmentStage: Boxes, return: Undo2, exchange: ArrowLeftRight, settlement: Wallet };
 
 function Timeline({ order, staffName, canNote, onNote, busy }) {
   const { t, raw } = useOps();
@@ -364,6 +436,13 @@ function Timeline({ order, staffName, canNote, onNote, busy }) {
       case 'productionStart': return t('actProductionStart');
       case 'productionFinish': return t('actProductionFinish');
       case 'edit': return t('evEdited');
+      case 'delivery': return t('evDelivery', { status: t(dimKey('delivery', d.deliveryStatus)) });
+      case 'hold': return t('evHold');
+      case 'release': return t('evRelease');
+      case 'fulfillmentStage': return t('evStage', { stage: t(`stage_${d.stage}`) });
+      case 'return': return t('evReturn', { number: d.number || '', status: d.status ? t(`rstatus_${d.status}`) : '' });
+      case 'exchange': return t('evExchange', { number: d.orderNumber || '' });
+      case 'settlement': return t('evSettlement', { number: d.number || '' });
       default: return event.kind;
     }
   }
@@ -451,7 +530,12 @@ function IssueDialog({ busy, onClose, onSave }) {
     <Dialog title={t('reportIssue')} onClose={onClose}
       footer={<><button type="button" className="sw-btn" onClick={onClose}>{t('cancel')}</button><button type="submit" form="issue-form" className="sw-btn sw-btn-primary" disabled={busy || !v.type.trim()}>{t('reportIssue')}</button></>}>
       <form id="issue-form" className="sw-form-grid" onSubmit={(e) => { e.preventDefault(); onSave({ type: v.type.trim(), severity: v.severity, blocking: v.blocking, ...(v.responsibleTeam.trim() ? { responsibleTeam: v.responsibleTeam.trim() } : {}), ...(v.note.trim() ? { note: v.note.trim() } : {}) }); }}>
-        <Field label={t('issueType')} className="sw-span-2"><input value={v.type} maxLength={100} required autoFocus placeholder={t('issueTypePlaceholder')} onChange={(e) => setV({ ...v, type: e.target.value })} /></Field>
+        <Field label={t('issueType')} className="sw-span-2">
+          <select value={ISSUE_TYPES.includes(v.type) ? v.type : v.type ? 'OTHER' : ''} required autoFocus onChange={(e) => setV({ ...v, type: e.target.value, ...(['LOST_SHIPMENT', 'DAMAGED_SHIPMENT'].includes(e.target.value) ? { severity: 'CRITICAL' } : {}) })}>
+            <option value="">{t('choose')}</option>
+            {ISSUE_TYPES.map((type) => <option key={type} value={type}>{t(`issue_${type}`)}</option>)}
+          </select>
+        </Field>
         <Field label={t('severity')}><select value={v.severity} onChange={(e) => setV({ ...v, severity: e.target.value })}>{['INFO', 'WARNING', 'CRITICAL'].map((s) => <option key={s} value={s}>{t(`sev_${s}`)}</option>)}</select></Field>
         <Field label={t('team')}><input value={v.responsibleTeam} maxLength={100} onChange={(e) => setV({ ...v, responsibleTeam: e.target.value })} /></Field>
         <Field label={t('description')} className="sw-span-2"><textarea value={v.note} maxLength={3000} onChange={(e) => setV({ ...v, note: e.target.value })} /></Field>

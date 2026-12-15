@@ -1,11 +1,11 @@
 import useDebouncedValue from "@/hooks/useDebouncedValue";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "@/lib/i18n";
 import { useIntelligenceCopy } from "@/lib/intelligenceCopy";
-import { SANWATERGROUPROUTES as routes } from "@/configs/routes/routesConfig";
+import { SANWATERGROUPROUTES as routes, commerceRoutes } from "@/configs/routes/routesConfig";
 import { deleteProduct, duplicateProduct, getProducts, updateProduct } from "@/services/products/productServices";
 import ProductBulkActions from '@/components/products/admin/ProductBulkActions';
 import { getFamilies } from "@/services/products/familyServices";
@@ -15,7 +15,6 @@ import ProductRow from "@/components/products/ProductRow";
 import { PageHeader } from '@/components/dashboard/AdminUI';
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/configs/permissions";
-import InventoryView from "./InventoryView";
 
 const PAGE_SIZE = 24;
 const control = "min-h-11 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-blue-600";
@@ -109,7 +108,8 @@ function DeleteProductDialog({ product, busy, onCancel, onConfirm, t }) {
 
 export default function ProductsPage() {
   const [params] = useSearchParams();
-  return params.get("view") === "inventory" ? <InventoryView /> : <CatalogPage />;
+  // Inventory has one workspace (stock buckets, adjustments, history).
+  return params.get("view") === "inventory" ? <Navigate to={commerceRoutes.inventory} replace /> : <CatalogPage />;
 }
 
 function CatalogPage() {

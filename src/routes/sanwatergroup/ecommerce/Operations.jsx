@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Truck } from "lucide-react";
 import { Page, useOps } from "@/components/admin/ui";
+import OperationsSettings from "./OperationsSettings";
 import { commerce } from "@/services/ecommerce";
 import { commerceRoutes } from "@/configs/routes/routesConfig";
 import {
@@ -133,6 +134,8 @@ export function Settings() {
       )}
       {can(PERMISSIONS.PRODUCTS.MANAGE) && <Link className="sw-settings-links sw-settings-link max-w-[760px]" to={commerceRoutes.shipping}><Truck aria-hidden="true" /><div><strong>{t("shippingSettings")}</strong><p>{tx("shippingSettingsHint")}</p></div><ChevronRight className="rtl:rotate-180" aria-hidden="true" /></Link>}
       </section>
+      <OperationsSettings canEdit={canEdit} />
     </Page>
   );
 }
+

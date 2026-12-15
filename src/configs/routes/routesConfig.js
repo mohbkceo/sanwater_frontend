@@ -132,12 +132,24 @@ const commerceBase = routes.ecommerce.fullPath;
 export const commerceRoutes = {
     products: `${routes.products.list.fullPath}?isEcommerce=true`,
     families: routes.products.families.control.fullPath,
+    // Delivery tariffs (Nord-Ouest Express catalogue): wilayas, communes, rates.
     shipping: routes.products.shipping.fullPath,
     orders: `${commerceBase}/orders`,
     customers: `${commerceBase}/customers`,
     imports: `${commerceBase}/imports`,
     settings: `${commerceBase}/settings`,
     analytics: `${commerceBase}/analytics`,
+    // Operations workspaces.
+    actions: `${commerceBase}/actions`,
+    confirmation: `${commerceBase}/confirmation`,
+    logistics: `${commerceBase}/shipping`,
+    returns: `${commerceBase}/returns`,
+    settlements: `${commerceBase}/settlements`,
+    drafts: `${commerceBase}/drafts`,
+    abandoned: `${commerceBase}/abandoned`,
+    inventory: `${commerceBase}/inventory`,
+    discounts: `${commerceBase}/discounts`,
+    marketing: `${commerceBase}/marketing`,
 };
 
 export const isRouteWithin = (pathname, base) => pathname === base || pathname.startsWith(`${base}/`);

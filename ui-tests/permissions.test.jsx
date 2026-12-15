@@ -55,9 +55,21 @@ describe('administration navigation', () => {
 
   it('expands Products into Inventory and Families only inside the catalog', () => {
     auth.permissions = ['products.view'];
-    render(<MemoryRouter initialEntries={[`${routes.products.list.fullPath}?isEcommerce=true&view=inventory`]}><Sidebar /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={[commerceRoutes.inventory]}><Sidebar /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'ops.navInventory' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'ops.navProducts' }).getAttribute('aria-current')).toBeNull();
     expect(screen.getByRole('link', { name: 'ops.navFamilies' })).toBeTruthy();
+    // Operations sub-pages stay hidden without their permissions.
+    expect(screen.queryByRole('link', { name: 'ops.navDiscounts' })).toBeNull();
+  });
+
+  it('shows order workspaces under Orders according to permissions', () => {
+    auth.permissions = ['ecommerce.view', 'ecommerce.confirm', 'ecommerce.ship'];
+    render(<MemoryRouter initialEntries={[commerceRoutes.confirmation]}><Sidebar /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'ops.navConfirmation' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'ops.navLogistics' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ops.navReturns' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'ops.navSettlements' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'ops.navActionCenter' })).toBeTruthy();
   });
 });

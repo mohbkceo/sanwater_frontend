@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Minus, Package, Plus, Search, Trash2, UserCheck } from 'lucide-react';
+import { FilePen, Minus, Package, Plus, Search, Tag, Trash2, UserCheck } from 'lucide-react';
 import { usePermissions } from '@/hooks/usePermissions';
 import useDebouncedValue from '@/hooks/useDebouncedValue';
 import { commerceRoutes } from '@/configs/routes/routesConfig';
@@ -19,6 +19,16 @@ export function NewOrder() {
   const { data, error } = useRemote(kind && id ? `/conversion-source/${kind}/${id}` : null);
   if (kind && id && !data) return <Page title={t('createOrder')}>{error ? <Banner tone="critical" title={error} /> : <div className="sw-card h-48 animate-pulse" />}</Page>;
   return <OrderEditor draft={data} sourceKind={kind || ''} sourceId={id || ''} initialPhone={params.get('phone') || ''} />;
+}
+
+/** Resume a draft order: same editor, saved without reserving stock. */
+export function EditDraft() {
+  const { id } = useParams();
+  const { t } = useOps();
+  const { data, error } = useRemote(`/drafts/${id}`);
+  if (!data) return <Page title={t('draftOrder')}>{error ? <Banner tone="critical" title={error} /> : <div className="sw-card h-48 animate-pulse" />}</Page>;
+  if (data.status !== 'OPEN') return <Page title={t('draftOrder')}><Banner tone="info" title={t('draftConverted')} action={data.convertedOrderId && <Link className="sw-btn sw-btn-sm" to={`${commerceRoutes.orders}/${data.convertedOrderId}`}>{t('viewOrder')}</Link>} /></Page>;
+  return <OrderEditor key={`${id}:${data.revision}`} draftRecord={data} />;
 }
 
 export function EditOrder() {
@@ -78,26 +88,28 @@ function ProductPicker({ onPick }) {
   );
 }
 
-function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialPhone = '' }) {
+function OrderEditor({ existing, draft, draftRecord, sourceKind = '', sourceId = '', initialPhone = '' }) {
   const { t, raw } = useOps();
   const f = useFormat();
   const { can } = usePermissions();
   const navigate = useNavigate();
-  const seed = existing || draft;
+  const seed = existing || draft || draftRecord;
+  const seededDelivery = existing?.delivery || draftRecord?.delivery;
   const seedCatalog = useRemote(seed ? '/catalog?sellable=true&limit=100' : null);
   const [catalog, setCatalog] = useState(() => new Map());
-  const [lines, setLines] = useState(() => (seed?.items || []).map((i) => ({ productId: i.productId ? String(i.productId) : '', variantId: i.variantId || '', quantity: i.quantity || 1, name: i.name })));
+  const [lines, setLines] = useState(() => (seed?.items || []).map((i) => ({ productId: i.productId ? String(i.productId) : '', variantId: i.variantId || '', quantity: i.quantity || 1, name: i.name, ...(draftRecord && i.overrideUnitPrice !== undefined ? { overrideUnitPrice: i.overrideUnitPrice, overrideReason: i.overrideReason } : {}) })));
   const [customer, setCustomer] = useState(() => ({ name: seed?.customer?.name || '', phone: seed?.customer?.phone || initialPhone, email: seed?.customer?.email || '' }));
   const [known, setKnown] = useState(null);
-  const [delivery, setDelivery] = useState(() => (existing ? {
-    wilayaCode: existing.delivery.wilayaCode, communeCode: existing.delivery.communeCode, deliveryType: existing.delivery.deliveryType,
-    address: existing.delivery.address || '', officeCode: existing.delivery.office?.code || '',
+  const [delivery, setDelivery] = useState(() => (seededDelivery?.wilayaCode ? {
+    wilayaCode: seededDelivery.wilayaCode, communeCode: seededDelivery.communeCode || '', deliveryType: seededDelivery.deliveryType || 'home',
+    address: seededDelivery.address || '', officeCode: seededDelivery.office?.code || seededDelivery.officeCode || '',
   } : emptyDelivery));
+  const [discountCode, setDiscountCode] = useState(() => draftRecord?.discountCode || (existing?.financials?.discounts || []).find((d) => d.code)?.code || '');
   const [wilayas, setWilayas] = useState([]);
   const [communes, setCommunes] = useState([]);
   const [offices, setOffices] = useState([]);
-  const [note, setNote] = useState('');
-  const [requiresProduction, setProduction] = useState(Boolean(existing?.fulfillment?.requiresProduction));
+  const [note, setNote] = useState(draftRecord?.note || '');
+  const [requiresProduction, setProduction] = useState(Boolean(existing?.fulfillment?.requiresProduction || draftRecord?.requiresProduction));
   const [conversion, setConversion] = useState({ kind: sourceKind, id: sourceId });
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
@@ -136,7 +148,8 @@ function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialP
   };
   const linesReady = lines.length > 0 && lines.every((l) => l.productId && l.variantId && Number(l.quantity) >= 1 && (l.overrideUnitPrice === undefined || l.overrideUnitPrice === '' || (l.overrideReason || '').trim()));
   const deliveryReady = delivery.wilayaCode && delivery.communeCode && (delivery.deliveryType === 'home' ? delivery.address.trim().length >= 5 : delivery.officeCode);
-  const signature = JSON.stringify({ payloadItems, payloadDelivery });
+  const code = discountCode.trim().toUpperCase();
+  const signature = JSON.stringify({ payloadItems, payloadDelivery, code });
   const debouncedSignature = useDebouncedValue(signature, 400);
 
   useEffect(() => {
@@ -144,7 +157,7 @@ function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialP
     let active = true;
     setQuoting(true);
     setQuoteError('');
-    commerce('/admin/quote', 'post', { items: payloadItems, delivery: payloadDelivery })
+    commerce('/admin/quote', 'post', { items: payloadItems, delivery: payloadDelivery, ...(code ? { discountCode: code } : {}) })
       .then((data) => { if (active) setQuote({ signature, data }); })
       .catch((e) => { if (active) { setQuote(null); setQuoteError(message(e)); } })
       .finally(() => active && setQuoting(false));
@@ -193,6 +206,24 @@ function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialP
   useEffect(() => { if (initialPhone) lookup(); /* prefill once from ?phone= */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A draft keeps whatever is filled in, complete or not.
+  const draftBody = () => ({
+    customer: { name: customer.name.trim(), phone: customer.phone.trim(), email: customer.email.trim() },
+    items: payloadItems.filter((i) => i.productId && i.variantId),
+    delivery: { wilayaCode: delivery.wilayaCode, communeCode: delivery.communeCode, deliveryType: delivery.deliveryType, address: delivery.address.trim(), officeCode: delivery.officeCode },
+    discountCode: code, note: note.trim(), requiresProduction,
+    ...(draftRecord ? { revision: draftRecord.revision } : {}),
+  });
+  async function saveDraft() {
+    setBusy(true);
+    setError('');
+    try {
+      const saved = draftRecord ? await commerce(`/drafts/${draftRecord._id}`, 'put', draftBody()) : await commerce('/drafts', 'post', draftBody());
+      setDirty(false);
+      toast.success(t('draftSaved', { number: saved.number }));
+      navigate(`${commerceRoutes.drafts}/${saved._id}`, { replace: true });
+    } catch (e) { setError(message(e)); } finally { setBusy(false); }
+  }
   async function submit(event) {
     event.preventDefault();
     if (!currentQuote || busy) return;
@@ -201,10 +232,19 @@ function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialP
     const body = {
       customer: { name: customer.name.trim(), phone: customer.phone.trim(), email: customer.email.trim() },
       items: payloadItems, delivery: payloadDelivery, expectedQuote: currentQuote.quoteFingerprint,
+      ...(code ? { discountCode: code } : {}),
       ...(note.trim() ? { internalNote: note.trim() } : {}),
       ...(requiresProduction ? { requiresProduction: true } : {}),
     };
     try {
+      if (draftRecord) {
+        await commerce(`/drafts/${draftRecord._id}`, 'put', draftBody());
+        const order = await commerce(`/drafts/${draftRecord._id}/convert`, 'post', { expectedQuote: currentQuote.quoteFingerprint });
+        setDirty(false);
+        toast.success(t('toastOrderCreated', { number: order.orderNumber }));
+        navigate(`${commerceRoutes.orders}/${order._id}`, { replace: true });
+        return;
+      }
       const result = existing
         ? await commerce(`/orders/${existing._id}/actions`, 'post', { action: 'edit', revision: existing.revision, requestId: key.current, order: body })
         : await commerce(conversion.kind && conversion.id ? `/conversions/${conversion.kind}/${conversion.id}` : '/orders', 'post', body, key.current);
@@ -223,7 +263,8 @@ function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialP
   const quoteItems = currentQuote?.items || [];
 
   return (
-    <Page title={existing ? t('editOrderNumber', { number: existing.orderNumber }) : t('createOrder')} width="wide">
+    <Page title={existing ? t('editOrderNumber', { number: existing.orderNumber }) : draftRecord ? t('draftNumber', { number: draftRecord.number }) : t('createOrder')} width="wide"
+      subtitle={draftRecord ? t('draftHint') : undefined}>
       <form onSubmit={submit} className="sw-columns" noValidate>
         <div>
           <Card title={t('products')}>
@@ -333,6 +374,9 @@ function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialP
           <Card title={t('additionalDetails')}>
             <div className="grid gap-3">
               {!existing && <Field label={t('internalNote')} help={t('optional')}><textarea value={note} maxLength={3000} onChange={(e) => { touch(); setNote(e.target.value); }} /></Field>}
+              <Field label={t('discountCode')} help={currentQuote?.discountError ? t(`discountError_${currentQuote.discountError}`) : t('discountCodeHelp')} error={currentQuote?.discountError ? t(`discountError_${currentQuote.discountError}`) : undefined}>
+                <input dir="ltr" value={discountCode} maxLength={40} placeholder="PROMO10" onChange={(e) => { touch(); setDiscountCode(e.target.value); }} />
+              </Field>
               <label className="sw-check"><input type="checkbox" checked={requiresProduction} onChange={(e) => { touch(); setProduction(e.target.checked); }} />{t('requiresProduction')}</label>
               {!existing && (
                 <details open={Boolean(sourceKind)}>
@@ -356,6 +400,7 @@ function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialP
             <dl className="sw-amounts">
               <div><dt>{t('subtotal')}</dt><dd>{currentQuote ? f.money(currentQuote.financials.subtotal) : '—'}</dd></div>
               {currentQuote?.financials.discount > 0 && <div><dt>{t('discount')}</dt><dd>−{f.money(currentQuote.financials.discount)}</dd></div>}
+              {(currentQuote?.financials.discounts || []).map((d) => <div key={d.id} className="text-[12px]"><dt className="inline-flex items-center gap-1"><Tag size={12} aria-hidden="true" />{d.code ? <bdi dir="ltr">{d.code}</bdi> : d.title}</dt><dd>−{f.money(d.amount)}</dd></div>)}
               <div><dt>{t('shippingFee')}</dt><dd>{currentQuote ? f.money(currentQuote.financials.shippingFee) : '—'}</dd></div>
               <div className="sw-total-strong"><dt>{t('total')}</dt><dd>{currentQuote ? f.money(currentQuote.financials.total) : '—'}</dd></div>
             </dl>
@@ -364,9 +409,14 @@ function OrderEditor({ existing, draft, sourceKind = '', sourceId = '', initialP
             </p>
             {quoteError && <div className="mt-2"><Banner tone="critical" title={quoteError} /></div>}
             {error && <div className="mt-2"><Banner tone="critical" title={error} /></div>}
-            <button type="submit" className="sw-btn sw-btn-primary mt-3 w-full" disabled={busy || !currentQuote || quoting || customer.name.trim().length < 2 || !customer.phone.trim()}>
+            <button type="submit" className="sw-btn sw-btn-primary mt-3 w-full" disabled={busy || !currentQuote || quoting || Boolean(currentQuote?.discountError) || customer.name.trim().length < 2 || !customer.phone.trim()}>
               {busy ? t('working') : existing ? t('saveChanges') : t('createOrder')}
             </button>
+            {!existing && can('ecommerce.create') && (
+              <button type="button" className="sw-btn mt-2 w-full" disabled={busy || (!lines.length && !customer.phone.trim())} onClick={saveDraft}>
+                <FilePen aria-hidden="true" />{draftRecord ? t('saveDraft') : t('saveAsDraft')}
+              </button>
+            )}
             <p className="mt-2 text-center text-[12px] text-[var(--sw-muted)]">{t('codNote')}</p>
           </Card>
         </div>

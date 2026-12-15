@@ -1,34 +1,50 @@
 import {
-  BarChart3, Boxes, Briefcase, ChartNoAxesCombined, ClipboardList, FileText, FolderTree, History, Home, Inbox, Lightbulb,
-  Newspaper, Package, PanelsTopLeft, Settings, ShieldCheck, ShoppingBag, Store, Truck, Upload, UserRound, Users,
+  BarChart3, Boxes, Briefcase, ChartNoAxesCombined, ClipboardList, FileText, FolderTree, History, Home, Inbox, Lightbulb, ListChecks,
+  Megaphone, Newspaper, Package, PanelsTopLeft, PercentCircle, PhoneCall, RotateCcw, Settings, ShieldCheck, ShoppingBag,
+  ShoppingCart, Store, Truck, UserRound, Users, Wallet, FilePen, Map,
 } from "lucide-react";
 import { SANWATERGROUPROUTES as routes, commerceRoutes, isRouteWithin } from "@/configs/routes/routesConfig";
 import { PERMISSIONS } from "@/configs/permissions";
 import { analyticsDomainPermissions } from "@/components/dashboard/intelligence/routing";
 import { commerce } from "@/services/ecommerce";
 
-// Admin information architecture: sections, items, permissions and active rules.
-const { ECOMMERCE, PRODUCTS, QUOTATIONS, LEADS, CONTENT, HIRING, SUBMISSIONS, USERS, LOGS } = PERMISSIONS;
+// Admin information architecture, organised around daily operations rather
+// than technical modules. Frequently used workspaces sit at the top level;
+// their sub-pages appear when the parent is open (progressive disclosure).
+const { ECOMMERCE, PRODUCTS, QUOTATIONS, LEADS, CONTENT, HIRING, SUBMISSIONS, USERS, LOGS, ANALYTICS } = PERMISSIONS;
 const catalogPermissions = [PRODUCTS.VIEW, PRODUCTS.MANAGE];
+const inventoryPermissions = [PRODUCTS.VIEW, PRODUCTS.MANAGE, ECOMMERCE.INVENTORY];
 const insightPermissions = [...new Set(Object.values(analyticsDomainPermissions).flat())];
 const productPaths = [routes.products.list.fullPath, routes.products.create.fullPath, routes.products.edit.fullPath];
-const inventoryLink = `${routes.products.list.fullPath}?isEcommerce=true&view=inventory`;
+const ordersBase = commerceRoutes.orders;
+const within = (base) => (p) => isRouteWithin(p, base);
 
 // [labelKey, to, permission, Icon, isActive?(path, search), children?]
 export const navigationSections = [
-  { key: "home", items: [["ops.navHome", routes.home.fullPath, null, Home, (p) => p === routes.home.fullPath]] },
   {
-    key: "ecommerce", label: "ops.navEcommerce", items: [
-      ["ops.navOrders", commerceRoutes.orders, ECOMMERCE.VIEW, ShoppingBag, (p) => isRouteWithin(p, commerceRoutes.orders)],
-      ["ops.navCustomers", commerceRoutes.customers, ECOMMERCE.CUSTOMERS, Users],
-      ["ops.navProducts", routes.products.list.fullPath, catalogPermissions, Package, (p, s) => productPaths.includes(p) && !s.includes("view=inventory"), [
-        ["ops.navInventory", inventoryLink, catalogPermissions, Boxes, (p, s) => p === routes.products.list.fullPath && s.includes("view=inventory")],
-        ["ops.navFamilies", commerceRoutes.families, catalogPermissions, FolderTree],
+    key: "home", items: [
+      ["ops.navHome", routes.home.fullPath, null, Home, (p) => p === routes.home.fullPath],
+      ["ops.navActionCenter", commerceRoutes.actions, ECOMMERCE.VIEW, ListChecks],
+    ],
+  },
+  {
+    key: "store", items: [
+      ["ops.navOrders", ordersBase, ECOMMERCE.VIEW, ShoppingBag, (p) => isRouteWithin(p, ordersBase) || p === commerceRoutes.imports, [
+        ["ops.navConfirmation", commerceRoutes.confirmation, ECOMMERCE.CONFIRM, PhoneCall],
+        ["ops.navLogistics", commerceRoutes.logistics, [ECOMMERCE.SHIP, ECOMMERCE.FULFILL], Truck, within(commerceRoutes.logistics)],
+        ["ops.navReturns", commerceRoutes.returns, ECOMMERCE.VIEW, RotateCcw, within(commerceRoutes.returns)],
+        ["ops.navSettlements", commerceRoutes.settlements, ECOMMERCE.FINANCE, Wallet, within(commerceRoutes.settlements)],
+        ["ops.navDrafts", commerceRoutes.drafts, ECOMMERCE.CREATE, FilePen, within(commerceRoutes.drafts)],
+        ["ops.navAbandoned", commerceRoutes.abandoned, ECOMMERCE.CUSTOMERS, ShoppingCart],
       ]],
-      ["ops.navShipping", commerceRoutes.shipping, PRODUCTS.MANAGE, Truck],
-      ["ops.navAnalytics", commerceRoutes.analytics, [ECOMMERCE.REPORTS, PERMISSIONS.ANALYTICS.PRODUCTS], BarChart3],
-      ["ops.navImports", commerceRoutes.imports, ECOMMERCE.IMPORT, Upload],
-      ["ops.navStoreSettings", commerceRoutes.settings, ECOMMERCE.VIEW, Store],
+      ["ops.navProducts", routes.products.list.fullPath, catalogPermissions, Package, (p) => productPaths.includes(p), [
+        ["ops.navInventory", commerceRoutes.inventory, inventoryPermissions, Boxes],
+        ["ops.navFamilies", commerceRoutes.families, catalogPermissions, FolderTree],
+        ["ops.navDiscounts", commerceRoutes.discounts, [ECOMMERCE.DISCOUNTS, ECOMMERCE.VIEW, PRODUCTS.MANAGE], PercentCircle],
+      ]],
+      ["ops.navCustomers", commerceRoutes.customers, ECOMMERCE.CUSTOMERS, Users],
+      ["ops.navMarketing", commerceRoutes.marketing, [ECOMMERCE.MARKETING, ECOMMERCE.REPORTS, ANALYTICS.MARKETING], Megaphone],
+      ["ops.navAnalytics", commerceRoutes.analytics, [ECOMMERCE.REPORTS, ANALYTICS.PRODUCTS], BarChart3],
     ],
   },
   {
@@ -55,6 +71,8 @@ export const navigationSections = [
   },
   {
     key: "settings", label: "ops.navSettings", items: [
+      ["ops.navStoreSettings", commerceRoutes.settings, ECOMMERCE.VIEW, Store],
+      ["ops.navDeliveryRates", commerceRoutes.shipping, PRODUCTS.MANAGE, Map],
       ["ops.navGeneral", routes.settings.fullPath, null, Settings, (p) => p === routes.settings.fullPath],
       ["ops.navAdmins", routes.settings.children.manage_users.fullPath, [USERS.VIEW, USERS.CREATE], ShieldCheck, (p) => [routes.settings.children.manage_users.fullPath, routes.auth.register.fullPath].includes(p)],
       ["ops.navLogs", routes.logs.list.fullPath, LOGS.VIEW, History],
@@ -62,7 +80,6 @@ export const navigationSections = [
     ],
   },
 ];
-
 
 let newOrders = { at: 0, value: null };
 const listeners = new Set();

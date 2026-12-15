@@ -6,6 +6,7 @@ import { userAPI } from '@/services/baseAPIs';
 import { Link } from 'react-router-dom';
 import { SANWATERGROUPROUTES as routes } from '@/configs/routes/routesConfig';
 import { PERMISSIONS, ROLES } from '@/configs/permissions';
+import { ROLE_TEMPLATES } from '@/configs/roleTemplates';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Trash2, Loader2, RefreshCw, KeyRound, X, Lock } from 'lucide-react';
 
@@ -104,6 +105,13 @@ function PermissionEditorModal({ user, onClose, onSave, saving }) {
           </button>
         </div>
 
+        <label className="mx-6 mt-5 block text-sm font-medium text-gray-700">{t('ops.roleTemplate')}
+          <select defaultValue="" onChange={(event) => { const preset = ROLE_TEMPLATES[event.target.value]; if (preset) setSelected([...new Set(preset)]); }} className="mt-2 block w-full rounded-lg border p-2">
+            <option value="">{t('ops.roleTemplateCustom')}</option>
+            {Object.keys(ROLE_TEMPLATES).map((key) => <option key={key} value={key}>{t(`ops.role_${key}`)}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-gray-500">{t('ops.roleTemplateHint')}</span>
+        </label>
         <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
           {PERMISSION_GROUPS.map((group) => (
             <div key={group.labelKey} className="border border-gray-100 rounded-lg p-4">
