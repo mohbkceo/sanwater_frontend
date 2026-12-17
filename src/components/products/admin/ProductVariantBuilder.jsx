@@ -126,7 +126,7 @@ export default function ProductVariantBuilder({
             <VariantCombinationTable
               options={form.variantOptions}
               variants={form.variantsV2}
-              basePrice={form.prices.productPrice}
+              key={String(form.isEcommerce)} showPrices={form.isEcommerce} basePrice={form.prices.productPrice}
               gallery={gallery}
               onChange={(variantsV2) => onChange({ variantsV2 })}
             />

@@ -1,3 +1,5 @@
+import { useTranslation } from "@/lib/i18n";
+import SocialLinks from "@/components/main/SocialLinks";
 /* eslint-disable react-hooks/set-state-in-effect */
 import GoBacKButton from "@/components/shared_uis/gobackbutton";
 import MainLayout from "@/layouts/MainLayout";
@@ -11,21 +13,6 @@ import {
   Droplets,
   Sparkles,
 } from "lucide-react";
-
-const metrics = [
-  {
-    value: "15+",
-    label: "ANNÉES D'EXPÉRIENCE",
-    desc: "Une décennie et demie de savoir-faire dans le sanitaire.",
-    icon: Award,
-  },
-  {
-    value: "94%",
-    label: "QUALITÉ & FRAÎCHEUR",
-    desc: "Une expérience pensée autour de la satisfaction client.",
-    icon: BadgeCheck,
-  },
-];
 
 function useCountUp(target, duration = 1600, isVisible, reduced = false) {
   const [display, setDisplay] = useState(reduced ? target : "0");
@@ -241,6 +228,11 @@ function MetricCard({ value, label, desc, delay = 0, reduced, icon: Icon }) {
 }
 
 export default function About() {
+  const {t,settings,copy,lang}=useTranslation();
+  const metrics=[
+    {icon:Award, value:(settings.years??15)+"+",label:t("about.years_experience"),desc:t("about.experience_desc")},
+    {icon:BadgeCheck, value:(settings.quality??94)+"%",label:t("about.quality_freshness"),desc:t("about.satisfaction_desc")}
+  ];
   const heroRef = useRef(null);
   const [heroVisible, setHeroVisible] = useState(false);
   const reduced = useReducedMotion();
@@ -362,7 +354,7 @@ export default function About() {
                   text-slate-600
                   hover:text-blue-600
                 "
-                text="Retour"
+                text={t("about.go_back")}
               />
             </div>
 
@@ -459,7 +451,7 @@ export default function About() {
                 >
                   <Sparkles className="h-3 w-3" />
                 </span>
-                À propos de nous
+                {t("nav.about")}
               </div>
             </div>
 
@@ -485,7 +477,7 @@ export default function About() {
                     }
               }
             >
-              QUI
+              {copy("site.aboutTitle",lang==="fr"?<>QUI
               <br />
               <span
                 className="
@@ -498,7 +490,7 @@ export default function About() {
                 "
               >
                 SOMMES-NOUS ?
-              </span>
+              </span></>:t("about.badge"))}
             </h1>
 
             {/* Subtitle */}
@@ -524,10 +516,10 @@ export default function About() {
                     }
               }
             >
-              Des solutions sanitaires modernes, fiables et accessibles depuis
-              2011.
+              {copy("site.intro",lang==="fr"?"Des solutions sanitaires modernes, fiables et accessibles depuis 2011.":t("about.title"))}
             </p>
 
+            {settings.aboutImage&&<img className="mx-auto mt-8 max-h-96 rounded-3xl object-cover" src={settings.aboutImage} alt={copy("aboutImageAlt","")}/>}
             {/* Description glass card */}
             <div
               className="mx-auto mt-10 max-w-3xl"
@@ -552,7 +544,7 @@ export default function About() {
                   bg-white/55
                   px-6
                   py-7
-                  text-left
+                  text-start
                   backdrop-blur-2xl
                   shadow-xs
                   sm:px-8
@@ -592,24 +584,17 @@ export default function About() {
 
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-600">
-                        Notre histoire
+                        {t("nav.about")}
                       </p>
 
                       <p className="mt-0.5 text-sm font-medium text-slate-700">
-                        Une expertise construite depuis 2011
+                        {copy("site.history",lang==="fr"?"Une expertise construite depuis 2011":t("about.experience_desc"))}
                       </p>
                     </div>
                   </div>
 
                   <p className="text-sm leading-7 text-slate-500 sm:text-base sm:leading-8">
-                    <strong className="font-semibold text-slate-800">
-                      SAN WATER
-                    </strong>
-                    , fondée en 2011 à Dar El Beida (Alger), est spécialisée
-                    dans les accessoires sanitaires et les solutions pour salle
-                    de bains. La marque propose des produits de qualité à prix
-                    compétitifs, avec une large gamme de modèles, tout en
-                    suivant les tendances internationales.
+                    {copy("site.company",t("about.description"))}
                   </p>
                 </div>
               </div>
@@ -704,16 +689,15 @@ export default function About() {
               <div className="relative grid gap-8 md:grid-cols-[1fr_auto] md:items-center">
                 <div className="max-w-2xl">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-100">
-                    Notre engagement
+                    {copy("site.name","San Water")}
                   </p>
 
                   <h3 className="mt-3 text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-                    Qualité, accessibilité et évolution.
+                    {copy("site.values",lang==="fr"?"Qualité, accessibilité et évolution.":t("why_choose_us.premium_quality_title"))}
                   </h3>
 
                   <p className="mt-3 max-w-xl text-sm leading-6 text-blue-100 sm:text-base">
-                    Nous faisons évoluer notre offre avec les besoins du marché
-                    et les tendances internationales.
+                    {copy("site.mission",lang==="fr"?"Nous faisons évoluer notre offre avec les besoins du marché et les tendances internationales.":t("why_choose_us.premium_quality_description"))}
                   </p>
                 </div>
 
@@ -738,6 +722,8 @@ export default function About() {
             </div>
           </section>
 
+          {["site.vision","site.certificates"].map(path=>copy(path)&&<p key={path} className="my-6 whitespace-pre-line leading-7 text-slate-700">{copy(path)}</p>)}
+          <SocialLinks/>
           <div className="h-6" />
         </div>
       </main>

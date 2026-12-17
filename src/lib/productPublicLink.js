@@ -11,13 +11,6 @@ export function productPublicLink(product) {
       ? landingPageUrl(product.serialNumber)
       : null;
   if (product.commerce && !product.commerce.published) return null;
-  if (
-    !product.family ||
-    !product.subFamily ||
-    product.family.isActive === false ||
-    product.subFamily.isActive === false
-  )
-    return null;
   return publicSiteUrl(
     `/products/view/${encodeURIComponent(product.slug || product.serialNumber)}`,
   );

@@ -6,7 +6,6 @@ import ProductNotFound from "@/components/products/ProductNotFound";
 import { useCompare } from "@/hooks/useCompare";
 import { getProduct } from "@/services/products/productServices";
 import { useTranslation } from "@/lib/i18n";
-import { formatPrice } from "@/lib/utils";
 import { PRODUCTS, PRODUCTVIEWDETAIL } from "@/configs/routes/routesConfig";
 import { useNavigate } from "react-router-dom";
 import { motion as Motion, AnimatePresence } from "framer-motion";
@@ -63,22 +62,9 @@ export default function ComparePage() {
 
   const rows = [
     {
-      key: "price",
-      label: t("products.price"),
-      render: (p) =>
-        p.prices?.productPrice > 0
-          ? `${formatPrice(p.prices.productPrice)} DA`
-          : "—",
-    },
-    {
       key: "family",
       label: t("products.family"),
       render: (p) => p.family?.name || "—",
-    },
-    {
-      key: "subFamily",
-      label: t("products.sub_family"),
-      render: (p) => p.subFamily?.name || "—",
     },
     {
       key: "material",

@@ -4,7 +4,6 @@ import { Search, X, ImageOff } from "lucide-react";
 import { getProducts } from "@/services/products/productServices";
 import { PRODUCTS, PRODUCTVIEWDETAIL } from "@/configs/routes/routesConfig";
 import { useTranslation } from "@/lib/i18n";
-import { formatPrice } from "@/lib/utils";
 import { motion as Motion, useReducedMotion } from "framer-motion";
 import { MATERIALIZE_VARIANTS, SCRIM_VARIANTS, SPRING_SNAPPY, REDUCED_MOTION_TRANSITION } from "@/lib/springs";
 
@@ -115,9 +114,6 @@ export default function QuickSearch({ onClose }) {
                 <div className="text-sm font-semibold text-gray-900 truncate">{product.name}</div>
                 <div className="text-xs text-gray-500 truncate">{product.family?.name}</div>
               </div>
-              {product.prices?.productPrice > 0 && (
-                <div className="text-sm font-bold text-[#0050A4] shrink-0">{formatPrice(product.prices.productPrice)} DA</div>
-              )}
             </Motion.button>
           ))}
 

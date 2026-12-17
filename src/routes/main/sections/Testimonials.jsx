@@ -7,7 +7,7 @@ import { useTranslation } from "@/lib/i18n.jsx";
 
 import { REDUCED_MOTION_TRANSITION, SPRING_DEFAULT } from "@/lib/springs";
 
-const testimonials = [
+const defaults = [
   {
     name: "Karim B.",
     role: "Propriétaire",
@@ -65,7 +65,7 @@ function Customer({ testimonial, featured = false }) {
     <div className="flex items-center gap-3">
       <img
         src={testimonial.avatar}
-        alt={testimonial.name}
+        alt={testimonial.alt||testimonial.name}
         loading="lazy"
         className={[
           "shrink-0 rounded-full object-cover",
@@ -157,7 +157,15 @@ function TestimonialCard({ testimonial, featured = false, index = 0 }) {
 }
 
 export default function Testimonials() {
-  const { t } = useTranslation();
+  const { t,copy,settings } = useTranslation();
+  const testimonials=defaults.map((item,i)=>({
+    ...item,
+    name:copy("site.client"+(i+1),item.name),
+    role:copy("site.role"+(i+1),item.role),
+    feedback:copy("site.feedback"+(i+1),item.feedback),
+    avatar:settings["avatar"+(i+1)]||item.avatar,
+    alt:copy("avatar"+(i+1)+"Alt","")
+  }));
 
   return (
     <section className="relative overflow-hidden py-24 lg:py-32">
@@ -189,8 +197,7 @@ export default function Testimonials() {
               </h2>
 
               <p className="mt-5 max-w-md text-base leading-7 text-slate-500">
-                Des clients qui choisissent SAN WATER pour la qualité, le design
-                et la fiabilité de leurs projets.
+                {copy("site.reviews","Des clients qui choisissent SAN WATER pour la qualité, le design et la fiabilité de leurs projets.")}
               </p>
 
               {/* Floating glass metric */}
@@ -201,7 +208,7 @@ export default function Testimonials() {
                       <img
                         key={item.name}
                         src={item.avatar}
-                        alt=""
+                        alt={item.alt}
                         className="h-7 w-7 rounded-full border-2 border-white object-cover"
                       />
                     ))}

@@ -1,3 +1,4 @@
+import { imageProps } from "@/lib/website";
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LogOut, Menu, Globe, Search, UserRound } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -59,7 +60,7 @@ function GlobalSearch() {
 
 export default function Topbar({ onMenu }) {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t,page,copy } = useTranslation();
   const [loggingOut, setLoggingOut] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const menu = useRef(null);
@@ -86,7 +87,7 @@ export default function Topbar({ onMenu }) {
   return <header className="sw-topbar">
     <div className="sw-topbar-context lg:hidden">
       <button type="button" onClick={onMenu} aria-label={t('admin.shell.open_navigation')} className="grid size-10 shrink-0 place-items-center rounded-lg text-[var(--sw-ink-2)] hover:bg-[var(--sw-hover)]"><Menu size={20} aria-hidden="true" /></button>
-      <img src="/logo.svg" alt={SAN_WATER_GROUP_NAME} className="h-7 w-9 object-contain" />
+      <img {...imageProps(page,"logo","/logo.svg",copy?.("logoAlt","San Water")||"San Water")} className="h-7 w-9 object-contain" />
     </div>
     <GlobalSearch />
     <div className="flex items-center gap-2 sm:gap-3"><LanguageSelector />

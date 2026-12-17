@@ -1,3 +1,4 @@
+import { imageProps } from "@/lib/website";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ChevronDown } from "lucide-react";
 import { useLocation, Link, Navigate } from "react-router-dom";
@@ -36,7 +37,7 @@ function useNewOrderCount(enabled, pathname) {
 
 export default function Sidebar({ onNavigate }) {
   const { can } = usePermissions();
-  const { t, lang } = useTranslation();
+  const { t, lang,page,copy } = useTranslation();
   const { pathname, search } = useLocation();
   const path = pathname.replace(/\/$/, "");
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -66,7 +67,7 @@ export default function Sidebar({ onNavigate }) {
 
   return (
     <nav aria-label={t("ops.mainNavigation")} className="sw-nav">
-      <div className="sw-brand"><img src="/logo.svg" alt="" /><div><strong>{SAN_WATER_GROUP_NAME}</strong><span>{t("design.administration")}</span></div></div>
+      <div className="sw-brand"><img {...imageProps(page,"logo","/logo.svg",copy?.("logoAlt","San Water")||"San Water")} /><div><strong>{copy?.("site.name",SAN_WATER_GROUP_NAME)||SAN_WATER_GROUP_NAME}</strong><span>{t("design.administration")}</span></div></div>
       {navigationSections.map((section) => {
         const items = section.items.filter(([, , permission]) => allowed(permission));
         if (!items.length) return null;

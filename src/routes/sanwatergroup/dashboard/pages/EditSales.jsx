@@ -65,7 +65,7 @@ function normalizeForm(data) {
     slug: data?.slug || SLUG,
     mainTitle: data?.mainTitle || '',
     subTitle: data?.subTitle || '',
-    logo: data?.logo || '/logo-white.svg',
+
     contactSections: safeArray(data?.contactSections).map((section) => ({
       region: section?.region || '',
       companies: safeArray(section?.companies, ['']).length
@@ -163,7 +163,7 @@ function ActionButton({ children, variant = 'primary', className = '', ...props 
 }
 
 export default function EditSalesPage() {
-  const { t } = useTranslation();
+  const { t,settings } = useTranslation();
   const { can } = usePermissions();
   const canManage = can(PERMISSIONS.CONTENT.MANAGE);
   const [formData, setFormData] = useState(EMPTY_FORM);
@@ -176,23 +176,17 @@ export default function EditSalesPage() {
 
   const isDirty = useMemo(() => JSON.stringify(formData) !== JSON.stringify(initialData), [formData, initialData]);
 
-  const loadPage = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await getPageContent(SLUG);
+  useEffect(() => {
+    let active = true;
+    getPageContent(SLUG).then(data => {
+      if (!active) return;
       const normalized = normalizeForm(data);
       setFormData(normalized);
       setInitialData(deepClone(normalized));
-    } catch (err) {
-      setError(err?.response?.data?.message || err?.message || t("admin.sales.failed_to_load_page_content"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadPage();
+    }).catch(err => {
+      if (active && err.status !== 404) setError(err.message || "load");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -292,7 +286,7 @@ export default function EditSalesPage() {
 
           {error ? (
             <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
+              {error === "load" ? t("admin.sales.failed_to_load_page_content") : error}
             </div>
           ) : null}
           {success ? (
@@ -312,14 +306,6 @@ export default function EditSalesPage() {
                     value={formData.mainTitle}
                     onChange={(e) => updateTopLevel('mainTitle', e.target.value)}
                     placeholder={t("admin.sales.contactez_notre_equipe")}
-                  />
-                </div>
-                <div>
-                  <FieldLabel>{t("admin.sales.logo_path")}</FieldLabel>
-                  <TextInput
-                    value={formData.logo}
-                    onChange={(e) => updateTopLevel('logo', e.target.value)}
-                    placeholder="/logo-white.svg"
                   />
                 </div>
                 <div className="md:col-span-2">
@@ -723,7 +709,7 @@ export default function EditSalesPage() {
                 <div className="rounded-3xl border border-gray-200 bg-white p-5">
                   <div className="mb-6 text-center">
                     <div className="mx-auto mb-4 w-28 opacity-90">
-                      <img src={formData.logo} alt={t("admin.sales.logo")} className="w-full object-contain" />
+                      <img src={settings.logo||"/logo.svg"} alt={t("admin.sales.logo")} className="w-full object-contain" />
                     </div>
                     <h3 className="text-2xl font-semibold tracking-tight text-gray-900">{formData.mainTitle || t("admin.sales.untitled_page")}</h3>
                     <p className="mt-2 text-sm leading-relaxed text-gray-500">{formData.subTitle || t("admin.sales.subtitle_not_set")}</p>

@@ -1,3 +1,4 @@
+import { imageProps } from "@/lib/website";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, Banknote, ChevronDown, Globe2, PhoneCall, Plus, SlidersHorizontal, Truck } from 'lucide-react';
@@ -15,9 +16,9 @@ import '@/components/landing/landing.css';
 // Minimal identity: the landing page is the product's only public page, so
 // it does not lead visitors into a listing of other E-commerce products.
 function ShopHeader() {
-  const { lang, setLang, t } = useTranslation();
+  const { lang, setLang, t, page, copy } = useTranslation();
   return <header className="sw-header"><div className="sw-wrap sw-header-inner">
-    <Link to="/" className="sw-brand" aria-label="San Water"><img src="/logo.svg" alt="San Water" width="70" height="57" /></Link>
+    <Link to="/" className="sw-brand" aria-label="San Water"><img {...imageProps(page,"logo","/logo.svg",copy?.("logoAlt",copy("site.name","San Water"))||"San Water")} width="70" height="57" /></Link>
     <nav aria-label={t('landing.siteNavigation')}>
       <label className="sw-language"><Globe2 size={16} aria-hidden="true" />
         <select aria-label={t('commerce.language')} value={lang} onChange={e => setLang(e.target.value)}>
@@ -31,7 +32,7 @@ function ShopHeader() {
 function Specifications({ product, variant }) {
   const { t } = useTranslation();
   const rows = [
-    [t('commerce.reference'), product.productId || product.serialNumber],
+    [t('commerce.reference'), product.productId],
     [t('commerce.sku'), variant?.sku],
     ...['material', 'finishes', 'dimensions', 'installation', 'applications'].map(key =>
       [t('landing.' + key), Array.isArray(product[key]) ? product[key].join(' · ') : product[key]]),
@@ -150,7 +151,7 @@ function Product({ product, refresh }) {
   }
   const title = product.name || product.productId;
   const intro = product.shortDescription || (product.description?.length <= 220 ? product.description : '');
-  const family = product.subFamily?.name || product.family?.name;
+  const family = product.family?.name;
   return <>
     <ArticleMetadata metadata={product.metadata} />
     <main className="sw-wrap sw-layout">
@@ -160,7 +161,7 @@ function Product({ product, refresh }) {
       </div>
       <div ref={panel} className="sw-panel">
         <div className="sw-intro">
-          <div className="sw-kicker"><i aria-hidden="true" />{family || [t('landing.ref'), product.productId || product.serialNumber].join(' ')}</div>
+          <div className="sw-kicker"><i aria-hidden="true" />{family || [t('landing.ref'), product.productId].join(' ')}</div>
           <h1>{title}</h1>
           {intro && <p className="sw-description">{intro}</p>}
           {!receipt && <div className="sw-pricing">

@@ -16,13 +16,16 @@ export default function VariantCombinationTable({
   options,
   variants,
   basePrice,
+  showPrices = true,
   gallery,
   onChange,
 }) {
   const { t, lang } = useTranslation();
   const c = (key) => t(`catalog.${key}`);
   const [selected, setSelected] = useState([]);
-  const [operation, setOperation] = useState("setPrice");
+  const [operation, setOperation] = useState(
+    showPrices ? "setPrice" : "setStock",
+  );
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const patch = (id, data) =>
@@ -90,8 +93,7 @@ export default function VariantCombinationTable({
               }}
             >
               {[
-                "setPrice",
-                "clearPrice",
+                ...(showPrices ? ["setPrice", "clearPrice"] : []),
                 "setStock",
                 "trackOn",
                 "trackOff",
@@ -131,7 +133,13 @@ export default function VariantCombinationTable({
           role="row"
           className="hidden grid-cols-[2fr_2fr_1.5fr_1.5fr_1.5fr] gap-3 px-3 text-xs font-semibold text-slate-600 xl:grid"
         >
-          {["variants", "sku", "price", "stock", "image"].map((key) => (
+          {[
+            "variants",
+            "sku",
+            ...(showPrices ? ["price"] : []),
+            "stock",
+            "image",
+          ].map((key) => (
             <span role="columnheader" key={key}>
               {c(key)}
             </span>
@@ -170,30 +178,34 @@ export default function VariantCombinationTable({
                 />
               </Field>
             </div>
-            <div role="cell">
-              <Field label={c("price")}>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder={c("inherit")}
-                  value={v.priceOverride ?? ""}
-                  onChange={(e) =>
-                    patch(v.id, {
-                      priceOverride:
-                        e.target.value === "" ? null : Number(e.target.value),
-                    })
-                  }
-                />
-              </Field>
-              <p className="mt-1 text-xs text-slate-600">
-                {v.priceOverride === null && `${c("inherit")}: `}
-                {new Intl.NumberFormat(lang, {
-                  style: "currency",
-                  currency: "DZD",
-                }).format(effectivePrice(v, Number(basePrice)))}
-              </p>
-            </div>
+            {showPrices && (
+              <div role="cell">
+                <Field label={c("price")}>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder={c("inherit")}
+                    value={v.priceOverride ?? ""}
+                    onChange={(e) =>
+                      patch(v.id, {
+                        priceOverride:
+                          e.target.value === "" ? null : Number(e.target.value),
+                      })
+                    }
+                  />
+                </Field>
+                {(v.priceOverride !== null || basePrice !== "") && (
+                  <p className="mt-1 text-xs text-slate-600">
+                    {v.priceOverride === null && `${c("inherit")}: `}
+                    {new Intl.NumberFormat(lang, {
+                      style: "currency",
+                      currency: "DZD",
+                    }).format(effectivePrice(v, Number(basePrice)))}
+                  </p>
+                )}
+              </div>
+            )}
             <div role="cell">
               <Check
                 label={c("tracking")}

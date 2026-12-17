@@ -135,20 +135,6 @@ export default function useProductEditor(product) {
     const invalid = {};
     if (!form.name.trim()) invalid.name = t("catalog.name");
     if (!form.productId.trim()) invalid.productId = t("catalog.productId");
-    if (
-      form.family &&
-      !form.subFamily &&
-      (!product?.serialNumber ||
-        form.family !== baseline.form.family ||
-        form.subFamily !== baseline.form.subFamily)
-    )
-      invalid.subFamily = t("admin.products.sub_family");
-    if (
-      form.prices.productPrice === "" ||
-      !Number.isFinite(Number(form.prices.productPrice)) ||
-      Number(form.prices.productPrice) < 0
-    )
-      invalid.price = t("catalog.price");
     if (Object.keys(invalid).length) {
       setErrors(invalid);
       setError(t("catalog.failed"));
@@ -175,7 +161,7 @@ export default function useProductEditor(product) {
       subFamily: current.subFamily || null,
       prices: {
         ...product?.prices,
-        productPrice: Number(current.prices.productPrice),
+        productPrice: current.prices.productPrice === "" ? null : Number(current.prices.productPrice),
       },
       tags: split(current.tags),
       finishes: split(current.finishes),
@@ -195,6 +181,7 @@ export default function useProductEditor(product) {
       relatedProducts: current.relatedProducts.map((p) => p._id || p),
       salesMode: current.isEcommerce ? "ecommerce" : "catalog",
     };
+    if (!current.isEcommerce) delete payload.prices;
     try {
       if (current.variantSchemaVersion === 2)
         validateVariants(current.variantOptions, current.variantsV2, gallery);

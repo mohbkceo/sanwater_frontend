@@ -300,11 +300,17 @@ function commerceProjection(product) {
   };
 }
 function readiness(product) {
+  const commerce = product.isEcommerce || ["ecommerce", "both"].includes(product.salesMode);
+  const base = product.prices?.productPrice;
+  const prices = product.variantsV2?.length
+    ? product.variantsV2.filter(v => v.isAvailable).map(v => effectivePrice(v, base))
+    : product.variantSchemaVersion !== 2 && product.commerce?.variants?.length
+      ? product.commerce.variants.filter(v => v.enabled).map(v => v.price ?? base)
+      : [base];
   const required = {
     name: Boolean(product.name?.trim()),
     productId: Boolean(product.productId?.trim()),
-    price: moneyValid(product.prices?.productPrice),
-    classification: Boolean(product.family && product.subFamily),
+    ...(commerce ? { price: prices.length > 0 && prices.every(moneyValid) } : {}),
     image: Boolean(product.gallery?.length),
     variants: true,
   };

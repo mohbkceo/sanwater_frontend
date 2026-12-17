@@ -136,7 +136,7 @@ function CatalogPage() {
   const families = familyReport.data || [];
   const subFamilies = families.find((item) => item.slug === family)?.subFamilies || [];
   const report = useReport(
-    (signal) => getProducts({ isAdmin: true, search: debouncedSearch, family, subFamily, isEcommerce: scope || undefined, status: params.get('status') || undefined, isActive: params.get('isActive') || undefined, hasVariants: params.get('hasVariants') || undefined, stock: params.get('stock') || undefined, sortBy: (params.get('sort') || 'updatedAt:desc').split(':')[0], sortOrder: (params.get('sort') || 'updatedAt:desc').split(':')[1], page, limit: PAGE_SIZE }, { signal }).then((response) => response.data),
+    (signal) => getProducts({ isAdmin: true, search: debouncedSearch, ...(family === "_none" ? { assignment: "unassigned" } : { family, subFamily }), isEcommerce: scope || undefined, status: params.get('status') || undefined, isActive: params.get('isActive') || undefined, hasVariants: params.get('hasVariants') || undefined, stock: params.get('stock') || undefined, sortBy: (params.get('sort') || 'updatedAt:desc').split(':')[0], sortOrder: (params.get('sort') || 'updatedAt:desc').split(':')[1], page, limit: PAGE_SIZE }, { signal }).then((response) => response.data),
     JSON.stringify([debouncedSearch, family, subFamily, scope, page, params.get('status'), params.get('isActive'), params.get('hasVariants'), params.get('stock'), params.get('sort')]),
   );
   const products = report.data?.products || [];
@@ -218,11 +218,11 @@ function CatalogPage() {
         <label className="min-w-0 text-xs font-semibold text-slate-600">
           <span className="mb-1 block">{t("admin.products.family")}</span>
           <select className={control} value={family} onChange={(event) => filter({ family: event.target.value, subFamily: "" })}>
-            <option value="">{t("admin.products.all_families")}</option>
+            <option value="">{t("admin.products.all_families")}</option><option value="_none">{t("groups.unassigned")}</option>
             {families.map((item) => <option key={item._id} value={item.slug}>{item.name}</option>)}
           </select>
         </label>
-        {family && (
+        {family && family !== "_none" && (
           <label className="min-w-0 text-xs font-semibold text-slate-600">
             <span className="mb-1 block">{t("admin.products.sub_family")}</span>
             <select className={control} value={subFamily} onChange={(event) => filter({ subFamily: event.target.value })}>

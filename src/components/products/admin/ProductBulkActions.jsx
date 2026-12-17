@@ -3,15 +3,36 @@ import { useTranslation } from "@/lib/i18n";
 import { bulkUpdateProducts } from "@/services/products/productServices";
 import { Action, Field, Select } from "./EditorControls";
 export default function ProductBulkActions({ products, families, onDone }) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const c = (key) => t(`catalog.${key}`);
   const [operation, setOperation] = useState("deactivate");
-  const [subFamily, setSubFamily] = useState("");
+  const [destination, setDestination] = useState("");
+  const [search, setSearch] = useState("");
+  const destinations = [
+    {
+      label: t("groups.unassigned"),
+      changes: { family: null, subFamily: null },
+    },
+    { label: t("groups.detach"), changes: { subFamily: null } },
+    ...families.flatMap((f) => [
+      { label: f.name, changes: { family: f._id, subFamily: null } },
+      ...f.subFamilies.map((sub) => ({
+        label: f.name + " / " + sub.name,
+        changes: { subFamily: sub._id },
+      })),
+    ]),
+  ].filter((d) =>
+    d.label.toLocaleLowerCase(lang).includes(search.toLocaleLowerCase(lang)),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [results, setResults] = useState(null);
   async function apply() {
-    if (busy || !window.confirm(c("bulkConfirm"))) return;
+    if (
+      busy ||
+      (operation !== "assignFamily" && !window.confirm(c("bulkConfirm")))
+    )
+      return;
     setBusy(true);
     setError("");
     const changes = {
@@ -21,7 +42,7 @@ export default function ProductBulkActions({ products, families, onDone }) {
       enableCommerce: { isEcommerce: true, salesMode: "ecommerce" },
       disableCommerce: { isEcommerce: false, salesMode: "catalog" },
       archive: { status: "archived", isActive: false },
-      assignFamily: { subFamily },
+      assignFamily: destination && JSON.parse(destination),
     }[operation];
     try {
       const response = await bulkUpdateProducts(
@@ -67,25 +88,35 @@ export default function ProductBulkActions({ products, families, onDone }) {
           </Field>
           {operation === "assignFamily" && (
             <Field label={c("classification")}>
+              <input
+                className="block rounded border bg-white p-2"
+                type="search"
+                value={search}
+                placeholder={t("admin.common.search")}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setDestination("");
+                }}
+              />
               <Select
-                value={subFamily}
-                onChange={(e) => setSubFamily(e.target.value)}
+                aria-label={c("classification")}
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
               >
                 <option value="">—</option>
-                {families.map((f) => (
-                  <optgroup key={f._id} label={f.name}>
-                    {f.subFamilies.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </optgroup>
+                {destinations.map((d) => (
+                  <option
+                    key={JSON.stringify(d.changes)}
+                    value={JSON.stringify(d.changes)}
+                  >
+                    {d.label}
+                  </option>
                 ))}
               </Select>
             </Field>
           )}
           <Action
-            disabled={busy || (operation === "assignFamily" && !subFamily)}
+            disabled={busy || (operation === "assignFamily" && !destination)}
             onClick={apply}
           >
             {c("apply")}

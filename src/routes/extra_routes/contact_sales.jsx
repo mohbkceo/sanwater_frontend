@@ -1,3 +1,6 @@
+import { useTranslation } from "@/lib/i18n";
+import SocialLinks from "@/components/main/SocialLinks";
+import { imageProps } from "@/lib/website";
 import React, { useEffect, useState } from "react";
 import {
   ArrowUpRight,
@@ -22,7 +25,7 @@ const FALLBACK_PAGE = {
   mainTitle: "Contactez notre équipe",
   subTitle:
     "Nos bureaux et équipes commerciales sont disponibles pour vous accompagner rapidement.",
-  logo: "./logo.svg",
+  logo: "/logo.svg",
   contactSections: [],
   salesData: [],
 };
@@ -445,7 +448,7 @@ const ContactSalesPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const logoSrc = FALLBACK_PAGE.logo || "./logo.svg";
+  const {settings,page,copy,t}=useTranslation();
 
   useEffect(() => {
     let mounted = true;
@@ -520,7 +523,7 @@ const ContactSalesPage = () => {
                 shadow-xs
                 hover:bg-white/80
               "
-              text="Retour"
+              text={t("about.go_back")}
             />
           </div>
 
@@ -531,20 +534,25 @@ const ContactSalesPage = () => {
           <section className="mx-auto max-w-4xl pb-16 pt-16 text-center sm:pb-20 sm:pt-20 lg:pt-24">
             <div className="mx-auto mb-8 flex h-24 w-24 items-center justify-center rounded-[28px] border border-white/80  p-2 shadow-xs">
               <img
-                src={logoSrc}
-                alt="San Water"
+                {...imageProps(page,"logo","/logo.svg",copy("logoAlt",copy("site.name","San Water")))}
                 className="max-h-full max-w-full object-contain"
               />
             </div>
 
             <h1 className="text-4xl font-mainFont font-bold tracking-[-0.04em] text-slate-950 sm:text-5xl lg:text-6xl">
-              {loading ? "Chargement..." : pageData.mainTitle}
+              {loading ? t("admin.common.loading") : pageData.mainTitle||t("nav.contact")}
             </h1>
 
             <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-500 sm:text-lg sm:leading-8">
-              {loading ? "Récupération des informations..." : pageData.subTitle}
+              {loading ? "" : pageData.subTitle||t("contact.help_text")}
             </p>
 
+            <div className="my-5 flex flex-wrap justify-center gap-4 text-blue-700">
+              {settings.phone&&<a dir="ltr" href={normalizePhoneLink(settings.phone)}>{settings.phone}</a>}
+              {[settings.email,settings.salesEmail].filter(Boolean).map(email=><a key={email} href={"mailto:"+email}>{email}</a>)}
+            </div>
+            {copy("site.hours")&&<p className="mb-5 whitespace-pre-line">{copy("site.hours")}</p>}
+            <SocialLinks/>
             {/* Quick jump */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
               <a

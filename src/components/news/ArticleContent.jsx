@@ -28,7 +28,7 @@ export default function ArticleContent({ article, preview = false }) {
         const href = PRODUCTVIEWDETAIL.replace(":serialNumber", product.serialNumber);
         return <Link key={product._id} to={href} onClick={() => !preview && trackCustomEvent("article_product_clicked", { article_id: article._id, article_slug: article.slug, product_id: product._id, product_serial: product.serialNumber, page: window.location.pathname })} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {product.gallery?.[0] && <img src={product.gallery[0]} alt={product.name} className="h-36 w-full object-cover" />}
-          <div className="p-4"><h3 className="font-bold group-hover:text-blue-600">{product.name || product.serialNumber}</h3><p className="mt-1 line-clamp-2 text-sm text-slate-500">{product.shortDescription}</p></div>
+          <div className="p-4"><h3 className="font-bold group-hover:text-blue-600">{product.name || product.productId}</h3><p className="mt-1 line-clamp-2 text-sm text-slate-500">{product.shortDescription}</p></div>
         </Link>;
       })}</div>
     </section>}

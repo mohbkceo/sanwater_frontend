@@ -36,7 +36,6 @@ import { useFavorites } from "@/hooks/useFavorites";
 import { useCompare } from "@/hooks/useCompare";
 import { useTranslation } from "@/lib/i18n";
 
-import { formatPrice } from "@/lib/utils";
 import {
   REDUCED_MOTION_TRANSITION,
   SCRIM_VARIANTS,
@@ -109,7 +108,7 @@ function SectionTitle({ eyebrow, title, description }) {
 }
 
 function ProductUIRender({ product }) {
-  const { t } = useTranslation();
+  const { t,copy,settings } = useTranslation();
   const prefersReducedMotion = useReducedMotion();
 
   const [thumbsSwiper, setThumbsSwiper] = useState(null);
@@ -250,7 +249,7 @@ function ProductUIRender({ product }) {
             >
               <ArrowLeft size={17} />
               <span className="hidden sm:inline">{t("products.title")}</span>
-              <span className="sm:hidden">Retour</span>
+              <span className="sm:hidden">{t("about.go_back")}</span>
             </Link>
 
             <div className="hidden min-w-0 items-center gap-2 px-3 text-xs text-slate-500 md:flex">
@@ -427,14 +426,6 @@ function ProductUIRender({ product }) {
               {product?.family && (
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-blue-600">
                   <span>{product.family.name}</span>
-                  {product.subFamily?.name && (
-                    <>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-slate-400">
-                        {product.subFamily.name}
-                      </span>
-                    </>
-                  )}
                 </div>
               )}
 
@@ -443,15 +434,8 @@ function ProductUIRender({ product }) {
                 {product?.name}
               </h1>
 
-              {/* Serial */}
-              {product?.serialNumber && (
-                <div className="mt-4 inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 font-mono text-[11px] font-medium tracking-wide text-slate-500">
-                  SN {product.serialNumber}
-                </div>
-              )}
-
               {/* Description */}
-              {product?.shortDescription && (
+              {product?.shortDescription?.trim() && (
                 <p className="mt-5 max-w-xl text-[15px] leading-7 text-slate-600">
                   {product.shortDescription}
                 </p>
@@ -472,13 +456,12 @@ function ProductUIRender({ product }) {
               )}
 
               {/* Primary actions */}
-              {product.commerce?.published && ['ecommerce', 'both'].includes(product.salesMode) && <Link className="mt-6 inline-flex min-h-12 items-center rounded-xl bg-emerald-800 px-6 py-3 text-white" to={`/products/landing_product/${product.serialNumber}`}>{t('commerce.place')}</Link>}
               <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <CtaButton
                   className="min-h-14 w-full rounded-full bg-blue-600 px-6 text-white shadow-xs transition-colors hover:bg-blue-700"
-                  label="Contacter les ventes"
+                  label={copy("site.sales",t("nav.contact"))}
                   icon={<ChevronRight size={18} />}
-                  href={`${CONTACTSALES}?product=${encodeURIComponent(product.serialNumber)}`}
+                  href={settings.contactLink||`${CONTACTSALES}?product=${encodeURIComponent(product.serialNumber)}`}
                   onClick={() =>
                     trackCustomEvent("product_inquiry_started", {
                       product_id: product._id,
@@ -496,10 +479,14 @@ function ProductUIRender({ product }) {
                   className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full border border-blue-200 bg-white px-6 text-sm font-semibold text-blue-600 shadow-xs transition-colors hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   <FileText size={18} />
-                  Demander un devis
+                  {t("why_choose_us.get_a_quote")}
                 </Motion.button>
               </div>
             </div>
+
+            {product.description?.trim() && product.description.trim() !== product.shortDescription?.trim() && (
+              <p dir="auto" className="mt-7 whitespace-pre-line break-words text-base leading-7 text-slate-700">{product.description}</p>
+            )}
 
             {/* =================================================
                 Product highlights
@@ -509,7 +496,7 @@ function ProductUIRender({ product }) {
                 <div className="mb-4 flex items-center gap-2">
                   <Info size={16} className="text-blue-500" />
                   <h2 className="text-sm font-bold text-slate-900">
-                    Informations produit
+                    {t("products.view_details")}
                   </h2>
                 </div>
 
@@ -537,10 +524,7 @@ function ProductUIRender({ product }) {
             ================================================= */}
             {product?.specifications?.length > 0 && (
               <div className="mt-8">
-                <SectionTitle
-                  title={t("products.specifications")}
-                  description="Détails techniques et caractéristiques du produit."
-                />
+                <SectionTitle title={t("products.specifications")} />
 
                 <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
                   <div className="divide-y divide-slate-100">
@@ -553,7 +537,7 @@ function ProductUIRender({ product }) {
                           {spec.label}
                         </span>
 
-                        <span className="text-sm font-semibold text-slate-900 sm:text-right">
+                        <span className="text-sm font-semibold text-slate-900 sm:text-end">
                           {spec.value}
                         </span>
                       </div>
@@ -568,10 +552,7 @@ function ProductUIRender({ product }) {
             ================================================= */}
             {product?.documents?.length > 0 && (
               <div className="mt-8">
-                <SectionTitle
-                  title={t("products.downloads")}
-                  description="Catalogues, fiches techniques et documents associés."
-                />
+                <SectionTitle title={t("products.downloads")} />
 
                 <div className="space-y-2">
                   {product.documents.map((document, index) => (
@@ -614,24 +595,11 @@ function ProductUIRender({ product }) {
               <div className="grid gap-1.5 font-mono text-[11px] leading-5 text-slate-400">
                 {product?.productId && (
                   <p>
-                    <span className="text-slate-500">Product ID:</span>{" "}
+                    <span className="text-slate-500">{t("commerce.reference")}</span>{" "}
                     {product.productId}
                   </p>
                 )}
 
-                {product?.serialNumber && (
-                  <p>
-                    <span className="text-slate-500">Serial:</span>{" "}
-                    {product.serialNumber}
-                  </p>
-                )}
-
-                {product?.subFamily?.name && (
-                  <p>
-                    <span className="text-slate-500">Sub Family:</span>{" "}
-                    {product.subFamily.name}
-                  </p>
-                )}
               </div>
             </div>
           </Motion.div>
@@ -654,7 +622,7 @@ function ProductUIRender({ product }) {
             <div className="mb-7 flex items-end justify-between gap-4">
               <div>
                 <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-blue-500">
-                  Découvrez plus
+                  {t("nav.products")}
                 </div>
 
                 <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
@@ -666,7 +634,7 @@ function ProductUIRender({ product }) {
                 to="/products"
                 className="hidden rounded-full px-4 py-2 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50 sm:inline-flex"
               >
-                Voir tous les produits →
+                {t("admin.leads.all_products")} →
               </Link>
             </div>
 
@@ -688,7 +656,7 @@ function ProductUIRender({ product }) {
                   <Link
                     to={PRODUCTVIEWDETAIL.replace(
                       ":serialNumber",
-                      relatedProduct.slug || relatedProduct.productId,
+                      relatedProduct.slug || relatedProduct.serialNumber,
                     )}
                     className="group block overflow-hidden rounded-[24px] border border-slate-200 bg-white transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-200"
                   >
@@ -712,11 +680,6 @@ function ProductUIRender({ product }) {
                         {relatedProduct.name}
                       </h3>
 
-                      {relatedProduct.prices?.productPrice > 0 && (
-                        <p className="mt-1 text-sm font-bold text-blue-600">
-                          {formatPrice(relatedProduct.prices.productPrice)} DA
-                        </p>
-                      )}
                     </div>
                   </Link>
                 </Motion.div>
@@ -729,7 +692,7 @@ function ProductUIRender({ product }) {
             Floating WhatsApp
         ========================================================= */}
         <WhatsAppButton
-          message={`Bonjour, je suis intéressé par ce produit: ${product?.name} (${product?.serialNumber})`}
+          message={t("whatsapp.default_message")+" "+product.name}
         />
       </div>
 
@@ -772,7 +735,7 @@ function ProductUIRender({ product }) {
                 type="button"
                 onClick={() => setLightboxIndex(null)}
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
-                aria-label="Fermer"
+                aria-label={t("admin.common.close")}
               >
                 <X size={18} />
               </button>
@@ -787,7 +750,7 @@ function ProductUIRender({ product }) {
                   showPrev();
                 }}
                 className="absolute left-4 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-2xl transition-colors hover:bg-white/20 sm:left-7"
-                aria-label="Image précédente"
+                aria-label={t("admin.common.previous")}
               >
                 <ChevronLeft size={23} />
               </button>
@@ -830,7 +793,7 @@ function ProductUIRender({ product }) {
                   showNext();
                 }}
                 className="absolute right-4 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-2xl transition-colors hover:bg-white/20 sm:right-7"
-                aria-label="Image suivante"
+                aria-label={t("admin.common.next")}
               >
                 <ChevronRight size={23} />
               </button>

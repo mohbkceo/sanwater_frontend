@@ -151,7 +151,7 @@ function SanWaterGroupMain() {
         <Route path="subjects/:type/:id" element={<React.Suspense fallback={routeFallback}><SubjectIntelligence /></React.Suspense>} />
         <Route path="applications" element={<PermissionGuard permission={PERMISSIONS.HIRING.VIEW}><ApplicationsPage /></PermissionGuard>} />
 
-        <Route path={SANWATERGROUPROUTES.content.subPath} element={<PermissionGuard permission={PERMISSIONS.CONTENT.VIEW}><Content /></PermissionGuard>} />
+        <Route path={SANWATERGROUPROUTES.content.subPath} element={<PermissionGuard permission={[PERMISSIONS.CONTENT.VIEW,PERMISSIONS.CONTENT.MANAGE]}><Content /></PermissionGuard>} />
         <Route path={SANWATERGROUPROUTES.content.children.news.subPath} element={<PermissionGuard permission={PERMISSIONS.CONTENT.VIEW}><NewsManagementPage /></PermissionGuard>} />
         <Route path={SANWATERGROUPROUTES.content.children.news.subPath + '/create'} element={<PermissionGuard permission={PERMISSIONS.CONTENT.MANAGE}><React.Suspense fallback={routeFallback}><CreateEditNewsPage /></React.Suspense></PermissionGuard>} />
         <Route path={SANWATERGROUPROUTES.content.children.news.subPath + '/edit/:id'} element={<PermissionGuard permission={PERMISSIONS.CONTENT.MANAGE}><React.Suspense fallback={routeFallback}><CreateEditNewsPage /></React.Suspense></PermissionGuard>} />

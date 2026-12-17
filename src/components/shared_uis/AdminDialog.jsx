@@ -13,7 +13,7 @@ export default function AdminDialog({ label, labelledBy, onClose, className, chi
       if (element.open) element.close?.();
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
-  }, []);
+  }, [focusFirstField]);
 
   return (
     <dialog

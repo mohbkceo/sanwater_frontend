@@ -1,5 +1,6 @@
+import WebsiteEditor from "./WebsiteEditor";
 import { Link } from 'react-router-dom';
-import { FileText, Globe, Megaphone, Plus } from 'lucide-react';
+import { FileText, Megaphone, Plus } from 'lucide-react';
 import { ActionCard, PageHeader } from '@/components/dashboard/AdminUI';
 import { usePermissions } from '@/hooks/usePermissions';
 import { SANWATERGROUPROUTES as routes } from "@/configs/routes/routesConfig";
@@ -12,13 +13,13 @@ export default function Content() {
   return (
     <section>
       <PageHeader eyebrow={t('design.websiteContent')} title={t('admin.content.title')} description={t('design.contentDescription')} />
+      {can(PERMISSIONS.CONTENT.MANAGE) && <WebsiteEditor />}
       <div className="sw-action-grid">
         {can(PERMISSIONS.CONTENT.VIEW) && <ActionCard icon={FileText} title={t('admin.content.news')} description={t('design.newsDescription')} to={routes.content.children.news.fullPath} action={t('design.manageNews')} tone="sw-action-card-blue">
           {can(PERMISSIONS.CONTENT.MANAGE) && <Link className="sw-text-link" to={`${routes.content.children.news.fullPath}/create`}><Plus size={15} aria-hidden="true" />{t('design.createArticle')}</Link>}
         </ActionCard>}
         {can(PERMISSIONS.CONTENT.MANAGE) && <ActionCard icon={Megaphone} title={t('admin.content.sales')} description={t('design.salesDescription')} to={routes.content.children.sales.fullPath} action={t('design.manageSales')} />}
       </div>
-      <p className="sw-note"><Globe size={18} aria-hidden="true" />{t('design.contentNote')}</p>
     </section>
   );
 }

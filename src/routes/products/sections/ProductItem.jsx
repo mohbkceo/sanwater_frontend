@@ -207,7 +207,6 @@ export default function ProductCard({ product }) {
           </h2>
         </button>
 
-        {/* Price */}
 
         {/* Tags */}
         {tags?.filter(Boolean).length > 0 && (

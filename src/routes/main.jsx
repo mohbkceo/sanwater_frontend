@@ -1,3 +1,4 @@
+import { useTranslation } from "@/lib/i18n";
 import MainLayout from '@/layouts/MainLayout'
 import React from 'react'
 import Hero from './main/sections/Hero'
@@ -10,14 +11,16 @@ import WhatsAppButton from '@/components/shared_uis/WhatsAppButton'
 
 
 function Main() {
+  const {page}=useTranslation();
+  const hidden=page?.hidden||{};
   return (
     <MainLayout className={'flex font-(family-name:--font-main-font) flex-col gap-3'}>
-        <Hero />
-        <DynamicProductSection />
-        <AboutSection />
-        <WhyChooseUs />
-        <Testimonials />
-        <ContactForm />
+        {!hidden.home && <Hero />}
+        {!hidden.featured && <DynamicProductSection />}
+        {!hidden.about && <AboutSection />}
+        {!hidden.highlights && <WhyChooseUs />}
+        {!hidden.reviews && <Testimonials />}
+        {!hidden.contact && <ContactForm />}
         <WhatsAppButton />
     </MainLayout>
   )

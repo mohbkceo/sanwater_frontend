@@ -11,7 +11,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { REDUCED_MOTION_TRANSITION, SPRING_DEFAULT } from "@/lib/springs";
 
 const AboutSection = () => {
-  const { t } = useTranslation();
+  const { t,copy,settings } = useTranslation();
 
   const prefersReducedMotion = useReducedMotion();
 
@@ -26,27 +26,27 @@ const AboutSection = () => {
 
     images: [
       {
-        url: "./system/des1.webp",
-        alt: "San Water",
+        url: settings.preview1 || "/system/des1.webp",
+        alt: copy("preview1Alt",copy("site.name","San Water")),
       },
       {
-        url: "./system/des2.webp",
-        alt: "San Water",
+        url: settings.preview2 || "/system/des2.webp",
+        alt: copy("preview2Alt",copy("site.name","San Water")),
       },
       {
-        url: "./system/des3.webp",
-        alt: "San Water",
+        url: settings.preview3 || "/system/des3.webp",
+        alt: copy("preview3Alt",copy("site.name","San Water")),
       },
     ],
 
     stats: [
       {
         label: t("about.years_experience"),
-        value: "15",
+        value: settings.years ?? 15,
       },
       {
         label: t("about.quality_freshness"),
-        value: "94",
+        value: settings.quality ?? 94,
       },
     ],
   };
@@ -179,11 +179,11 @@ const AboutSection = () => {
                         <CounterAnimate from={0} to={Number(item.value)} />
                       </span>
 
-                      <Plus
+                      {index===1 ? "%" : <Plus
                         size={22}
                         strokeWidth={2.5}
                         className="ml-1 text-blue-500"
-                      />
+                      />}
                     </div>
 
                     <p className="mt-2 max-w-[150px] text-xs font-semibold leading-5 text-slate-400">
@@ -196,7 +196,7 @@ const AboutSection = () => {
               {/* CTA */}
               <div className="mt-8">
                 <CtaButton
-                  href="/contact_sales"
+                  href={settings.contactLink||"/contact-sales"}
                   label={t("nav.contact")}
                   className="w-full rounded-full bg-blue-600 px-7 py-4 text-white shadow-xs transition-colors hover:bg-blue-700 sm:w-auto"
                   icon={

@@ -89,9 +89,6 @@ function ProductCard({ product, index, t }) {
             />
           </div>
 
-          <p className="mt-3 font-mono text-[10px] font-medium uppercase tracking-wide text-slate-400">
-            {t("products.serial")} {product.serialNumber}
-          </p>
 
           <div className="mt-5 border-t border-slate-100 pt-4">
             <span className="text-sm font-semibold text-slate-600 transition-colors group-hover:text-blue-600">
@@ -105,7 +102,7 @@ function ProductCard({ product, index, t }) {
 }
 
 function DynamicProductSection() {
-  const { t } = useTranslation();
+  const { t,settings,copy } = useTranslation();
 
   const [products, setProducts] = useState([]);
 
@@ -116,7 +113,7 @@ function DynamicProductSection() {
 
     async function fetchProducts() {
       try {
-        const response = await productAPI.get("/");
+        const response = await productAPI.get("/",{params:{family:settings.featured||undefined}});
 
         if (!mounted) return;
 
@@ -135,7 +132,7 @@ function DynamicProductSection() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [settings.featured]);
 
   if (loading) {
     return (
@@ -176,7 +173,7 @@ function DynamicProductSection() {
           <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
               <div className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-blue-500">
-                San Water Collection
+                {copy("site.collection","San Water Collection")}
               </div>
 
               <h2 className="text-4xl font-bold tracking-[-0.04em] text-slate-950 sm:text-5xl">

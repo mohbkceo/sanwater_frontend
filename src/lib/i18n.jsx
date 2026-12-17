@@ -1,4 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
+import { useWebsite, localizedText } from "./website";
+import { groupLabels } from "./i18n_groups";
 import { useState, useEffect, createContext, useContext, useCallback, useMemo } from "react";
 import { fr } from "./i18n_fr";
 import { ar } from "./i18n_ar";
@@ -273,9 +275,14 @@ for (const lang of ['fr', 'ar', 'en']) translations[lang].checkout = checkoutTra
 for (const lang of ['fr', 'ar', 'en']) translations[lang].landingLinks = landingLinkTranslations[lang];
 
 export const SUPPORTED_LANGUAGES = ["fr", "ar", "en"];
+for (const language of SUPPORTED_LANGUAGES) translations[language].groups = groupLabels(language);
 
 export const getLanguageDirection = (language) =>
   language === "ar" ? "rtl" : "ltr";
+
+translations.fr.siteCopy={footer:"Solutions modernes et fiables pour vos espaces avec une sélection de produits conçus pour durer."};
+translations.ar.siteCopy={footer:"حلول عصرية وموثوقة لمساحاتكم مع مجموعة من المنتجات المصممة لتدوم."};
+translations.en.siteCopy={footer:"Modern, reliable solutions for your space, with products built to last."};
 
 const getInitialLanguage = () => {
   const storedLanguage = localStorage.getItem("lang");
@@ -286,14 +293,16 @@ const getInitialLanguage = () => {
 const I18nContext = createContext();
 
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(getInitialLanguage);
+  const {page,previewLanguage}=useWebsite();
+  const [activeLang,setLang]=useState(getInitialLanguage);
+  const lang=previewLanguage||activeLang;
   const direction = getLanguageDirection(lang);
 
   useEffect(() => {
-    localStorage.setItem("lang", lang);
+    if(!previewLanguage)localStorage.setItem("lang", lang);
     document.documentElement.dir = direction;
     document.documentElement.lang = lang;
-  }, [lang, direction]);
+  }, [lang, direction,previewLanguage]);
 
   // `vars` fills {{placeholders}} in the translation string (e.g.
   // t('hiring.roles_available', { count: 3 })). Several existing strings
@@ -302,6 +311,8 @@ export function I18nProvider({ children }) {
   // argument — but until now nothing substituted them, so real visitors
   // saw the literal "{{count}} roles available." text.
   const t = useCallback((path, vars) => {
+    const custom=localizedText(page,lang,path);
+    if(custom)return custom;
     const keys = path.split(".");
     let result = translations[lang];
     for (const key of keys) {
@@ -318,9 +329,11 @@ export function I18nProvider({ children }) {
     return result.replace(/\{\{(\w+)\}\}/g, (match, key) =>
       key in vars ? String(vars[key]) : match,
     );
-  }, [lang]);
+  }, [lang,page]);
 
-  const context = useMemo(() => ({ lang, setLang, t, direction }), [lang, t, direction]);
+  const context = useMemo(() => ({ lang, setLang, t, direction, page,
+    settings:page.settings||{}, copy:(path,fallback)=>localizedText(page,lang,path)||fallback,
+  }), [lang, t, direction,page]);
 
   return (
     <I18nContext.Provider value={context}>
@@ -330,3 +343,4 @@ export function I18nProvider({ children }) {
 }
 
 export const useTranslation = () => useContext(I18nContext);
+export const defaultText = (lang,path)=>path.split(".").reduce((obj,key)=>obj?.[key],translations[lang])||"";

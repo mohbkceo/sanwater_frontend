@@ -71,7 +71,7 @@ function BenefitCard({ icon: Icon, title, description, href, button, index }) {
 }
 
 export default function WhyChooseUs() {
-  const { t } = useTranslation();
+  const { t,copy,settings } = useTranslation();
 
   const prefersReducedMotion = useReducedMotion();
 
@@ -90,7 +90,7 @@ export default function WhyChooseUs() {
       description: t("why_choose_us.premium_quality_description"),
       button: t("why_choose_us.view_catalog"),
       href: "/products",
-      image: "./system/img.webp",
+      image: settings.featureImage || "/system/img.webp",
     },
 
     cards: [
@@ -113,7 +113,7 @@ export default function WhyChooseUs() {
         title: t("why_choose_us.competitive_value_title"),
         description: t("why_choose_us.competitive_value_description"),
         button: t("why_choose_us.get_a_quote"),
-        href: "/contact_sales",
+        href: settings.contactLink||"/contact-sales",
       },
     ],
   };
@@ -202,14 +202,14 @@ export default function WhyChooseUs() {
               <div className="relative min-h-[280px] overflow-hidden bg-slate-900">
                 <img
                   src={whyChooseUsContent.largeCard.image}
-                  alt={whyChooseUsContent.largeCard.title}
+                  alt={copy("featureImageAlt",whyChooseUsContent.largeCard.title)}
                   className="h-full w-full object-cover"
                 />
 
                 {/* Image glass label */}
                 <div className="absolute bottom-5 left-5 rounded-full border border-white/30 bg-black/20 px-4 py-2 backdrop-blur-2xl">
                   <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/90">
-                    San Water
+                    {copy("site.name","San Water")}
                   </span>
                 </div>
               </div>

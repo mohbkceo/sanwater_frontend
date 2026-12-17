@@ -123,7 +123,7 @@ export default function ProductEditor({ product = null }) {
                 onBusy={editor.setFamilyBusy}
                 errors={errors}
               />
-              <Field
+              {form.isEcommerce && <Field
                 label={t("admin.products.product_price")}
                 error={errors.price || errors["prices.productPrice"]}
               >
@@ -132,13 +132,12 @@ export default function ProductEditor({ product = null }) {
                   type="number"
                   min="0"
                   step="0.01"
-                  required
                   value={form.prices.productPrice}
                   onChange={(e) =>
                     change({ prices: { productPrice: e.target.value } })
                   }
                 />
-              </Field>
+              </Field>}
             </div>
           </Section>
           <Section title={c("images")} id="images">

@@ -181,9 +181,9 @@ describe("catalog management", () => {
     expect(
       new URL(productPublicLink({ ...visible, salesMode: "both", commerce: { published: true } })).pathname,
     ).toBe("/products/landing_product/serial-one");
-    expect(
-      productPublicLink({ ...visible, family: { isActive: false } }),
-    ).toBeNull();
+    for (const family of [null, { isActive:false }, { isActive:true }]) {
+      expect(productPublicLink({ ...visible, family, subFamily:null })).toBe(productPublicLink(visible));
+    }
   });
   it("preserves list filters in editor links and sends advanced filters to the server", async () => {
     const path =

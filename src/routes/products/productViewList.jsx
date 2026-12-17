@@ -28,8 +28,6 @@ const DEFAULT_FILTERS = {
   search: "",
   family: "",
   subFamily: "",
-  minPrice: "",
-  maxPrice: "",
   sortBy: "createdAt",
   sortOrder: "desc",
 };
@@ -166,24 +164,6 @@ function FilterContent({ filters, families, subFamilies, updateFilter, t }) {
         </FilterSelect>
       </FilterField>
 
-      <FilterField label={t("products.min_price")}>
-        <FilterInput
-          type="number"
-          value={filters.minPrice}
-          placeholder="0"
-          onChange={(event) => updateFilter("minPrice", event.target.value)}
-        />
-      </FilterField>
-
-      <FilterField label={t("products.max_price")}>
-        <FilterInput
-          type="number"
-          value={filters.maxPrice}
-          placeholder="10000"
-          onChange={(event) => updateFilter("maxPrice", event.target.value)}
-        />
-      </FilterField>
-
       <FilterField label={t("products.sort_by")}>
         <FilterSelect
           value={filters.sortBy}
@@ -191,7 +171,6 @@ function FilterContent({ filters, families, subFamilies, updateFilter, t }) {
         >
           <option value="createdAt">{t("products.date")}</option>
 
-          <option value="price">{t("products.price")}</option>
 
           <option value="name">{t("products.name")}</option>
         </FilterSelect>
@@ -326,7 +305,7 @@ function FilterSheet({
 }
 
 export default function ProductViewList() {
-  const { t } = useTranslation();
+  const { t,settings,copy } = useTranslation();
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -338,7 +317,7 @@ export default function ProductViewList() {
     ...DEFAULT_FILTERS,
     ...Object.fromEntries(
       Object.keys(DEFAULT_FILTERS)
-        .filter((key) => searchParams.has(key))
+        .filter((key) => searchParams.has(key) && !(key === "sortBy" && searchParams.get(key) === "price"))
         .map((key) => [key, searchParams.get(key)]),
     ),
   }));
@@ -365,7 +344,7 @@ export default function ProductViewList() {
       families.find((family) => family.slug === filters.family)?.subFamilies || [],
     [families, filters.family],
   );
-  const showProducts = browseAll || Boolean(filters.subFamily || filters.search);
+  const showProducts = browseAll || Boolean(filters.family || filters.subFamily || filters.search || !families.length);
 
   const searchDebounce = useRef(null);
 
@@ -498,6 +477,7 @@ export default function ProductViewList() {
               Page header
           ===================================================== */}
           <div className="mx-auto max-w-7xl">
+            {settings?.catalogImage&&<img className="mb-5 max-h-72 w-full rounded-2xl object-cover" src={settings.catalogImage} alt={copy("catalogImageAlt","")}/>}
             <Header
               title={t("products.title")}
               discription={t("products.description")}
@@ -511,7 +491,7 @@ export default function ProductViewList() {
               {filters.subFamily && <><span className="text-slate-400">/</span><span>{subFamilies.find((entry) => entry.slug === filters.subFamily)?.name || filters.subFamily}</span></>}
               <button type="button" onClick={() => { setBrowseAll(true); setFilters((current) => ({ ...current, family: "", subFamily: "" })); }} className="ms-auto rounded-full border border-blue-200 bg-white px-4 py-2 font-semibold text-blue-700 hover:bg-blue-50">{t("admin.leads.all_products")}</button>
             </div>
-            {!showProducts && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {!browseAll && !filters.subFamily && !filters.search && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {(filters.family ? subFamilies : families).map((entry) => <button key={entry._id} type="button" onClick={() => filters.family ? updateFilter("subFamily", entry.slug) : updateFilter("family", entry.slug)} className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-start shadow-sm transition hover:border-blue-300 hover:shadow-md">
                 {entry.image && <img src={entry.image} alt="" className="h-40 w-full object-cover" />}
                 <span className="block p-5"><strong className="block text-lg text-slate-900">{entry.name}</strong><span className="mt-1 block text-sm text-slate-500">{entry.productCount || 0} {t("products.results_label")}</span></span>
@@ -576,7 +556,7 @@ export default function ProductViewList() {
                         updateFilter("search", "");
                       }}
                       className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      aria-label="Effacer la recherche"
+                      aria-label={t("products.reset")}
                     >
                       <X size={16} />
                     </button>
@@ -697,19 +677,17 @@ export default function ProductViewList() {
               {hasActiveFilters && (
                 <div className="mt-1 flex items-center gap-1.5 text-xs text-blue-600">
                   <Check size={13} />
-                  Filtres actifs
+                  {t("products.filters")} · {activeFilterCount}
                 </div>
               )}
             </div>
 
             <div className="hidden items-center gap-2 text-xs text-slate-400 sm:flex">
-              <span>Trier par</span>
+              <span>{t("products.sort_by")}</span>
 
               <span className="font-semibold text-slate-700">
                 {filters.sortBy === "createdAt"
                   ? t("products.date")
-                  : filters.sortBy === "price"
-                    ? t("products.price")
                     : t("products.name")}
               </span>
 

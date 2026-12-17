@@ -20,9 +20,8 @@ export async function updateFamily(id, data) {
   return response.data;
 }
 
-export async function deleteFamily(id, password) {
-  const response = await familyAPI.delete(`/${id}`, { data: { password } });
-  return response.data;
+export async function deleteFamily(id) {
+  return (await familyAPI.delete('/' + id)).data;
 }
 
 export async function createSubFamily(familyId, data) {
@@ -35,11 +34,8 @@ export async function updateSubFamily(id, data) {
   return response.data;
 }
 
-export async function deleteSubFamily(id, { password, replacementSubFamilyId } = {}) {
-  const response = await familyAPI.delete(`/subfamilies/${id}`, {
-    data: { password, ...(replacementSubFamilyId ? { replacementSubFamilyId } : {}) },
-  });
-  return response.data;
+export async function deleteSubFamily(id) {
+  return (await familyAPI.delete('/subfamilies/' + id)).data;
 }
 
 export async function assignProductsToSubFamily(id, productIds) {

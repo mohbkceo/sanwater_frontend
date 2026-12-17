@@ -1,10 +1,11 @@
+import { imageProps } from "@/lib/website";
 import { useTranslation } from "@/lib/i18n";
 import React, { useState } from 'react';
 import { signIn_API } from '@/services/auth/sanwater_group.auth'; // adjust path later
 import { SANWATERGROUPROUTES } from '@/configs/routes/routesConfig';
 
 const LoginPage = () => {
-  const { t } = useTranslation();
+  const { t,page,copy } = useTranslation();
   const [form, setForm] = useState({
     identifier: "",
     password: ""
@@ -63,7 +64,7 @@ const LoginPage = () => {
           
           <div className="mb-12 flex items-center justify-center">
             <div className="flex w-20 items-center justify-center rounded-xl">
-              <img src='/logo.svg' alt={t("admin.auth.logo")} />
+              <img {...imageProps(page,"logo","/logo.svg",copy?.("logoAlt","San Water")||"San Water")} />
             </div>
           </div>
 

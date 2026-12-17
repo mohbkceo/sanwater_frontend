@@ -1,369 +1,402 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslation } from "@/lib/i18n";
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, FolderTree, ImagePlus, Loader2, PackagePlus, Pencil, Plus, RefreshCw, Search, Trash2, Unlink, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { usePermissions } from "@/hooks/usePermissions";
+import { PERMISSIONS } from "@/configs/permissions";
+import { SANWATERGROUPROUTES as routes } from "@/configs/routes/routesConfig";
 import AdminDialog from "@/components/shared_uis/AdminDialog";
-import { Button } from '@/components';
-import { PERMISSIONS } from '@/configs/permissions';
-import { usePermissions } from '@/hooks/usePermissions';
-import { uploadImage } from '@/services/contents/imageHandler';
 import {
-  assignProductsToSubFamily, createFamily, createSubFamily, deleteFamily, deleteSubFamily,
-  getFamilies, removeProductsFromSubFamily, updateFamily, updateSubFamily,
-} from '@/services/products/familyServices';
-import { getProducts } from '@/services/products/productServices';
+  Action,
+  Field,
+  Input,
+  Select,
+} from "@/components/products/admin/EditorControls";
+import * as groups from "@/services/products/familyServices";
+import {
+  bulkUpdateProducts,
+  getProducts,
+} from "@/services/products/productServices";
+import { uploadImage } from "@/services/contents/imageHandler";
 
-const EMPTY = { name: '', description: '', image: null, order: 0, isActive: true };
-
-function Dialog({ title, children, onClose, wide = false }) {
+function ProductPicker({ selected, setSelected }) {
   const { t } = useTranslation();
-  return (
-    <AdminDialog label={title} onClose={onClose} className={`inset-0 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-lg ${wide ? 'max-w-5xl' : 'max-w-lg'}`}>
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2">
-        <h2 className="text-lg font-semibold text-slate-950">{title}</h2>
-        <button type="button" onClick={onClose} aria-label={t("admin.activity.close_details")} className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"><X size={18} /></button>
-      </header>
-      {children}
-    </AdminDialog>
-  );
-}
-
-function ProductPager({ page, totalPages, onPage }) {
-  const { t } = useTranslation();
-  if (totalPages <= 1) return null;
-  return (
-    <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
-      <Button type="button" variant="outline" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t("admin.families.previous")}</Button>
-      <span>{t("admin.common.page_of", { page, total: totalPages })}</span>
-      <Button type="button" variant="outline" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>{t("admin.families.next")}</Button>
-    </div>
-  );
-}
-
-function AssignProductsDialog({ family, subFamily, onClose, onAssigned }) {
-  const { t } = useTranslation();
-  const [products, setProducts] = useState([]);
-  const [assignment, setAssignment] = useState('unassigned');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [selected, setSelected] = useState(new Set());
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-
+  const [data, setData] = useState(null);
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const response = await getProducts({ isAdmin: true, assignment, search, page, limit: 12, sortBy: 'name', sortOrder: 'asc' });
-        if (!active) return;
-        setProducts(response?.data?.products || []);
-        setTotalPages(response?.data?.totalPages || 1);
-        setTotalCount(response?.data?.totalCount || 0);
-      } catch {
-        if (active) toast.error(t("admin.families.could_not_load_products"));
-      } finally {
-        if (active) setLoading(false);
-      }
-    }, 250);
-    return () => { active = false; clearTimeout(timer); };
-  }, [assignment, page, search]);
-
-  function toggleProduct(id) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  function toggleVisible() {
-    setSelected((current) => {
-      const next = new Set(current);
-      const allVisibleSelected = products.length > 0 && products.every((product) => next.has(product._id));
-      products.forEach((product) => allVisibleSelected ? next.delete(product._id) : next.add(product._id));
-      return next;
-    });
-  }
-
-  async function assign() {
-    if (!selected.size) return;
-    setSaving(true);
-    try {
-      await assignProductsToSubFamily(subFamily._id, [...selected]);
-      toast.success(t(selected.size === 1 ? "admin.families.one_product_assigned" : "admin.families.products_assigned", { count: selected.size, family: subFamily.name }));
-      await onAssigned();
-      onClose();
-    } catch { toast.error(t("admin.families.product_assignment_failed")); }
-    finally { setSaving(false); }
-  }
-
-  return (
-    <Dialog title={t("admin.families.assign_products_to_family", { family: subFamily.name })} onClose={onClose} wide>
-      <div className="space-y-5 p-6">
-        <div className="rounded-lg bg-blue-50 p-4 text-sm text-blue-900"><strong>{family.name} → {subFamily.name}</strong><p className="mt-1 text-xs text-blue-700">{t("admin.families.assigning_a_product_here_also_sets_its_parent_family")}</p></div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <label className="relative flex-1"><Search className="absolute start-3 top-3.5 h-4 w-4 text-slate-400" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={t("admin.families.search_by_name_id_or_serial")} className="h-11 w-full rounded-xl border border-slate-200 ps-10 pe-3 text-sm outline-none focus:border-blue-400" /></label>
-          <select value={assignment} onChange={(event) => { setAssignment(event.target.value); setPage(1); }} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm">
-            <option value="unassigned">{t("admin.families.unassigned")}</option><option value="assigned">{t("admin.families.assigned")}</option><option value="all">{t("admin.families.all")}</option>
-          </select>
-        </div>
-        <div className="flex items-center justify-between text-xs text-slate-500"><button type="button" onClick={toggleVisible} className="font-semibold text-blue-700">{t("admin.families.select_all_visible")}</button><span>{t("admin.families.selection_count", { total: totalCount, selected: selected.size })}</span></div>
-        <div className="min-h-64 space-y-2">
-          {loading ? <div className="grid min-h-64 place-items-center"><Loader2 className="animate-spin text-blue-600" /></div> : products.length === 0 ? <div className="grid min-h-64 place-items-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500">{t("admin.families.no_matching_products")}</div> : products.map((product) => (
-            <label key={product._id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-4 hover:border-blue-200 hover:bg-blue-50/30">
-              <input type="checkbox" checked={selected.has(product._id)} onChange={() => toggleProduct(product._id)} />
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-900">{product.productId} — {product.name || t("admin.families.unnamed_product")}</p><p className="mt-1 truncate text-xs text-slate-400">{product.serialNumber}{product.subFamily ? ` · ${product.family?.name || t("admin.families.unknown_family")} → ${product.subFamily.name}` : t("admin.families.unassigned_indicator")}</p></div>
-            </label>
-          ))}
-        </div>
-        <ProductPager page={page} totalPages={totalPages} onPage={setPage} />
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("admin.families.cancel")}</Button><Button type="button" disabled={!selected.size || saving} onClick={assign} className="gap-2 bg-blue-600 text-white"><PackagePlus size={16} />{saving ? t("admin.families.assigning") : t(selected.size === 1 ? "admin.families.assign_one_product" : "admin.families.assign_product_count", { count: selected.size })}</Button></div>
-      </div>
-    </Dialog>
-  );
-}
-
-function SubFamilyProductsDialog({ family, subFamily, canManage, onClose, onChanged }) {
-  const { t } = useTranslation();
-  const [products, setProducts] = useState([]);
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState('name:asc');
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(subFamily.productCount || 0);
-  const [selected, setSelected] = useState(new Set());
-  const [loading, setLoading] = useState(true);
-  const [removing, setRemoving] = useState(false);
-  const [assigning, setAssigning] = useState(false);
-
-  async function loadProducts() {
-    setLoading(true);
-    try {
-      const [sortBy, sortOrder] = sort.split(':');
-      const response = await getProducts({ isAdmin: true, subFamily: subFamily._id, search, page, limit: 10, sortBy, sortOrder });
-      setProducts(response?.data?.products || []);
-      setTotalPages(response?.data?.totalPages || 1);
-      setTotalCount(response?.data?.totalCount || 0);
-    } catch { toast.error(t("admin.families.could_not_load_assigned_products")); }
-    finally { setLoading(false); }
-  }
-
-  useEffect(() => {
-    const timer = setTimeout(loadProducts, 250);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, sort, subFamily._id]);
-
-  async function remove(productIds) {
-    if (!productIds.length) return;
-    setRemoving(true);
-    try {
-      await removeProductsFromSubFamily(subFamily._id, productIds);
-      toast.success(t(productIds.length === 1 ? "admin.families.one_product_unassigned" : "admin.families.products_unassigned", { count: productIds.length }));
-      setSelected(new Set());
-      await onChanged();
-      await loadProducts();
-    } catch { toast.error(t("admin.families.could_not_remove_the_assignment")); }
-    finally { setRemoving(false); }
-  }
-
-  function toggle(id) {
-    setSelected((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  }
-
+    const timer = setTimeout(() => {
+      getProducts({
+        isAdmin: true,
+        search,
+        page,
+        limit: 10,
+        sortBy: "name",
+        sortOrder: "asc",
+      })
+        .then((response) => {
+          if (active) setData(response.data);
+        })
+        .catch(() => {
+          if (active) toast.error(t("catalog.failed"));
+        });
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [page, search, t]);
   return (
     <>
-      <Dialog title={subFamily.name} onClose={onClose} wide>
-        <div className="space-y-5 p-6">
-          <div className="flex flex-col gap-4 rounded-lg bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[.12em] text-slate-400">{t("admin.families.parent_family")}</p><p className="mt-1 font-semibold text-slate-900">{family.name}</p><p className="mt-1 text-xs text-slate-500">{subFamily.isActive ? t("admin.families.visible") : t("admin.families.hidden")} · {totalCount} {t("admin.families.assigned_products")}</p></div>{canManage && <Button type="button" onClick={() => setAssigning(true)} className="gap-2 bg-blue-600 text-white"><PackagePlus size={16} /> {t("admin.families.assign_products")}</Button>}</div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center"><label className="relative flex-1"><Search className="absolute start-3 top-3.5 h-4 w-4 text-slate-400" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={t("admin.families.search_assigned_products")} className="h-11 w-full rounded-xl border border-slate-200 ps-10 pe-3 text-sm outline-none focus:border-blue-400" /></label><select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm"><option value="name:asc">{t("admin.families.name_a_z")}</option><option value="name:desc">{t("admin.families.name_z_a")}</option><option value="createdAt:desc">{t("admin.families.newest_first")}</option><option value="createdAt:asc">{t("admin.families.oldest_first")}</option></select>{canManage && selected.size > 0 && <Button type="button" variant="outline" disabled={removing} onClick={() => remove([...selected])} className="gap-2 text-red-600"><Unlink size={15} /> {t("admin.families.remove_selected")}{selected.size})</Button>}</div>
-          <div className="min-h-64 space-y-2">
-            {loading ? <div className="grid min-h-64 place-items-center"><Loader2 className="animate-spin text-blue-600" /></div> : products.length === 0 ? <div className="grid min-h-64 place-items-center rounded-lg border border-dashed border-slate-200 text-center text-sm text-slate-500">{t("admin.families.no_products_are_assigned_to_this_sub_family")}</div> : products.map((product) => (
-              <div key={product._id} className="flex items-center gap-3 rounded-lg border border-slate-200 p-4">{canManage && <input type="checkbox" checked={selected.has(product._id)} onChange={() => toggle(product._id)} />}<div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-900">{product.productId} — {product.name || t("admin.families.unnamed_product")}</p><p className="mt-1 truncate text-xs text-slate-400">{product.serialNumber}</p></div>{canManage && <Button type="button" variant="outline" disabled={removing} onClick={() => remove([product._id])} className="gap-2 text-red-600"><Unlink size={14} /> {t("admin.families.remove")}</Button>}</div>
-            ))}
-          </div>
-          <ProductPager page={page} totalPages={totalPages} onPage={setPage} />
-        </div>
-      </Dialog>
-      {assigning && <AssignProductsDialog family={family} subFamily={subFamily} onClose={() => setAssigning(false)} onAssigned={async () => { await onChanged(); await loadProducts(); }} />}
+      <Input
+        type="search"
+        placeholder={t("nav.search_placeholder")}
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setPage(1);
+        }}
+      />
+      {data?.products.map((p) => (
+        <label
+          key={p._id}
+          className="flex items-center gap-3 border-b border-slate-100 py-2"
+        >
+          <input
+            type="checkbox"
+            checked={selected.has(p._id)}
+            disabled={selected.size >= 50 && !selected.has(p._id)}
+            onChange={(e) => {
+              const next = new Map(selected);
+              if (e.target.checked)
+                next.set(p._id, {
+                  serialNumber: p.serialNumber,
+                  catalogRevision: p.catalogRevision || 0,
+                });
+              else next.delete(p._id);
+              setSelected(next);
+            }}
+          />
+          <span>
+            {p.name} · {p.productId}
+            <small className="block text-slate-500">
+              {[p.family?.name, p.subFamily?.name]
+                .filter(Boolean)
+                .join(" / ") || t("groups.unassigned")}
+            </small>
+          </span>
+        </label>
+      ))}
+      {!data?.products.length && (
+        <p>{t(data ? "admin.common.no_results" : "admin.common.loading")}</p>
+      )}
+      <div className="flex items-center justify-between">
+        <Action disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          {t("admin.common.previous")}
+        </Action>
+        {selected.size} / 50
+        <Action disabled={!data?.hasMore} onClick={() => setPage(page + 1)}>
+          {t("admin.common.next")}
+        </Action>
+      </div>
     </>
   );
 }
 
-function ImageDropzone({ value, onChange }) {
+function GroupDialog({ action, item, parent, families, close, refresh }) {
   const { t } = useTranslation();
-  const inputRef = useRef(null);
-  const [dragging, setDragging] = useState(false);
-  const [uploading, setUploading] = useState(false);
-
-  async function handleFile(file) {
+  const [name, setName] = useState(action === "rename" ? item.name : "");
+  const [image, setImage] = useState(action === "image" ? item.image : null);
+  const [family, setFamily] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState(new Map());
+  const title = t("groups." + action) + (item ? " · " + item.name : "");
+  async function upload(file) {
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast.error(t("admin.families.use_a_jpg_png_or_webp_image"));
-    if (file.size > 10 * 1024 * 1024) return toast.error(t("admin.families.image_must_be_10_mb_or_smaller"));
-    setUploading(true);
+    setBusy(true);
     try {
-      const response = await uploadImage(file, { folder: 'catalog-families' });
-      onChange(response.data.path);
-    } catch { toast.error(t("admin.families.image_upload_failed")); }
-    finally { setUploading(false); }
+      setImage(
+        (await uploadImage(file, { folder: "catalog-families" })).data.path,
+      );
+    } catch {
+      toast.error(t("admin.families.image_upload_failed"));
+    } finally {
+      setBusy(false);
+    }
   }
-
-  return (
-    <div>
-      {value ? (
-        <div className="overflow-hidden rounded-lg border border-slate-200">
-          <img src={value} alt={t("admin.families.family_preview")} className="h-48 w-full object-cover" />
-          <div className="flex gap-2 p-3">
-            <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>{t("admin.families.replace")}</Button>
-            <Button type="button" variant="outline" onClick={() => onChange(null)} className="text-red-600">{t("admin.families.remove")}</Button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => { event.preventDefault(); setDragging(false); handleFile(event.dataTransfer.files[0]); }}
-          className={`grid min-h-44 w-full place-items-center rounded-lg border-2 border-dashed p-6 text-center transition ${dragging ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-slate-50 hover:border-blue-300'}`}
-        >
-          <span>
-            {uploading ? <Loader2 className="mx-auto animate-spin text-blue-600" /> : <ImagePlus className="mx-auto text-slate-400" />}
-            <span className="mt-3 block text-sm font-semibold text-slate-700">{uploading ? t("admin.families.uploading") : t("admin.families.drop_image_here_or_choose_an_image")}</span>
-            <span className="mt-1 block text-xs text-slate-400">{t("admin.families.jpg_png_or_webp_max_10_mb")}</span>
-          </span>
-        </button>
-      )}
-      <input ref={inputRef} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => handleFile(event.target.files[0])} />
-    </div>
-  );
-}
-
-function EntityEditor({ kind, initial, familyId, onClose, onSaved }) {
-  const { t } = useTranslation();
-  const [form, setForm] = useState({ ...EMPTY, ...initial });
-  const [saving, setSaving] = useState(false);
-  const isFamily = kind === 'family';
-  const editing = Boolean(initial?._id);
-  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
-
   async function submit(event) {
     event.preventDefault();
-    setSaving(true);
+    if (busy) return;
+    setBusy(true);
     try {
-      const payload = {
-        name: form.name, description: form.description,
-        image: form.image || null, order: Number(form.order) || 0, isActive: form.isActive,
-      };
-      if (isFamily) await (editing ? updateFamily(form._id, payload) : createFamily(payload));
-      else await (editing ? updateSubFamily(form._id, payload) : createSubFamily(familyId, payload));
-      toast.success(t(isFamily ? (editing ? "admin.families.family_updated" : "admin.families.family_created") : (editing ? "admin.families.sub_family_updated" : "admin.families.sub_family_created")));
-      await onSaved();
-      onClose();
-    } catch { toast.error(t(isFamily ? "admin.families.family_save_failed" : "admin.families.sub_family_save_failed")); }
-    finally { setSaving(false); }
+      const update = parent ? groups.updateSubFamily : groups.updateFamily;
+      if (action === "create")
+        await groups.createFamily({ name: name.trim(), image });
+      if (action === "child")
+        await groups.createSubFamily(item._id, { name: name.trim(), image });
+      if (action === "rename") await update(item._id, { name: name.trim() });
+      if (action === "image") await update(item._id, { image });
+      if (action === "move") await update(item._id, { family });
+      if (action === "delete")
+        await (parent ? groups.deleteSubFamily : groups.deleteFamily)(item._id);
+      if (action === "add") {
+        const response = await bulkUpdateProducts(
+          [...selected.values()],
+          parent
+            ? { subFamily: item._id }
+            : { family: item._id, subFamily: null },
+        );
+        if (response.data.failed)
+          toast.error(t("catalog.partial") + " · " + response.data.failed);
+      }
+      close();
+      refresh();
+    } catch (err) {
+      toast.error(err.response?.data?.message || t("catalog.failed"));
+    } finally {
+      setBusy(false);
+    }
   }
-
   return (
-    <Dialog title={t(isFamily ? (editing ? "admin.families.edit_family" : "admin.families.create_family") : (editing ? "admin.families.edit_sub_family" : "admin.families.create_sub_family"))} onClose={onClose} wide>
-      <form onSubmit={submit} className="space-y-6 p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700">{t("admin.families.name")}<input required value={form.name} onChange={(e) => set('name', e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-blue-400" /></label>
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">{t("admin.families.description")}<textarea rows={4} value={form.description || ''} onChange={(e) => set('description', e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-blue-400" /></label>
-          <label className="text-sm font-medium text-slate-700">{t("admin.families.display_order")}<input type="number" value={form.order} onChange={(e) => set('order', e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-blue-400" /></label>
-          <label className="mt-8 inline-flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={form.isActive} onChange={(e) => set('isActive', e.target.checked)} /> {t("admin.families.visible_in_public_catalog")}</label>
+    <AdminDialog
+      label={title}
+      focusFirstField
+      onClose={() => !busy && close()}
+      className="m-auto max-h-[90dvh] w-[94%] max-w-lg rounded-xl p-5"
+    >
+      <form onSubmit={submit} className="sw-dialog-body space-y-4 text-sm">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {["rename", "create", "child"].includes(action) && (
+          <Field label={t("admin.common.name")}>
+            <Input
+              required
+              maxLength={120}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+        )}
+        {["image", "create", "child"].includes(action) && (
+          <>
+            {image && (
+              <div className="flex items-center gap-3">
+                <img
+                  className="size-20 rounded object-cover"
+                  src={image}
+                  alt=""
+                />
+                <Action onClick={() => setImage(null)}>
+                  {t("groups.remove")}
+                </Action>
+              </div>
+            )}
+            <Field label={t("groups.image")}>
+              <Input
+                type="file"
+                disabled={busy}
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => upload(e.target.files[0])}
+              />
+            </Field>
+          </>
+        )}
+        {action === "move" && (
+          <Select
+            required
+            value={family}
+            aria-label={title}
+            onChange={(e) => setFamily(e.target.value)}
+          >
+            <option value="">—</option>
+            {families
+              .filter((f) => f._id !== parent._id)
+              .map((f) => (
+                <option key={f._id} value={f._id}>
+                  {f.name}
+                </option>
+              ))}
+          </Select>
+        )}
+        {action === "delete" && (
+          <p>
+            {t(parent ? "groups.childWarning" : "groups.warning", {
+              count: item.productCount,
+              subs: item.subFamilyCount,
+            })}
+          </p>
+        )}
+        {action === "add" && (
+          <ProductPicker selected={selected} setSelected={setSelected} />
+        )}
+        <div className="flex justify-end gap-2">
+          <Action disabled={busy} onClick={close}>
+            {t("admin.common.cancel")}
+          </Action>
+          <Action
+            type="submit"
+            disabled={busy || (action === "add" && !selected.size)}
+            danger={action === "delete"}
+            primary={action !== "delete"}
+          >
+            {t(action === "delete" ? "groups.delete" : "admin.common.save")}
+          </Action>
         </div>
-        <div><h3 className="mb-2 text-sm font-semibold text-slate-800">{t("admin.families.image")}</h3><ImageDropzone value={form.image} onChange={(value) => set('image', value)} /></div>
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("admin.families.cancel")}</Button><Button disabled={saving} className="bg-blue-600 text-white">{saving ? t("admin.families.saving") : t("admin.families.save")}</Button></div>
       </form>
-    </Dialog>
-  );
-}
-
-function DeleteDialog({ target, families, onClose, onDeleted }) {
-  const { t } = useTranslation();
-  const isFamily = target.kind === 'family';
-  const entity = target.entity;
-  const blocked = isFamily && (entity.subFamilyCount > 0 || entity.productCount > 0);
-  const [password, setPassword] = useState('');
-  const [replacement, setReplacement] = useState('');
-  const [deleting, setDeleting] = useState(false);
-  const replacements = useMemo(() => families.flatMap((family) => family.subFamilies.map((sub) => ({ ...sub, familyName: family.name }))).filter((sub) => sub._id !== entity._id), [families, entity._id]);
-
-  async function submit(event) {
-    event.preventDefault();
-    if (!isFamily && entity.productCount > 0 && !replacement) return toast.error(t("admin.families.choose_a_replacement_sub_family"));
-    setDeleting(true);
-    try {
-      if (isFamily) await deleteFamily(entity._id, password);
-      else await deleteSubFamily(entity._id, { password, replacementSubFamilyId: replacement });
-      toast.success(t(isFamily ? "admin.families.family_deleted" : "admin.families.sub_family_deleted"));
-      await onDeleted();
-      onClose();
-    } catch { toast.error(t("admin.families.delete_failed_check_your_password_and_the_destination")); }
-    finally { setDeleting(false); }
-  }
-
-  return (
-    <Dialog title={t(isFamily ? "admin.families.delete_family" : "admin.families.delete_sub_family")} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-5 p-6">
-        <p className="text-sm text-slate-600">{t("admin.families.delete_confirmation", { name: entity.name })}</p>
-        <div className="grid grid-cols-2 gap-3 rounded-lg bg-red-50 p-4 text-sm"><span>{t("admin.families.sub_families")} <strong>{entity.subFamilyCount || 0}</strong></span><span>{t("admin.families.products_label")} <strong>{entity.productCount || 0}</strong></span></div>
-        {blocked ? <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{t("admin.families.move_or_delete_all_sub_families_before_deleting_this")}</p> : <>
-          {!isFamily && entity.productCount > 0 && <label className="block text-sm font-medium text-slate-700">{t("admin.families.replacement_sub_family")}<select required value={replacement} onChange={(e) => setReplacement(e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3"><option value="">{t("admin.families.select_destination")}</option>{replacements.map((sub) => <option key={sub._id} value={sub._id}>{sub.familyName} — {sub.name}</option>)}</select></label>}
-          <label className="block text-sm font-medium text-slate-700">{t("admin.families.current_password")}<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label>
-        </>}
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{t("admin.families.cancel")}</Button>{!blocked && <Button disabled={deleting} className="bg-red-600 text-white hover:bg-red-700">{deleting ? t("admin.families.deleting") : entity.productCount > 0 ? t("admin.families.move_products_delete") : t("admin.families.delete_permanently")}</Button>}</div>
-      </form>
-    </Dialog>
+    </AdminDialog>
   );
 }
 
 export default function FamiliesControlPage() {
   const { t } = useTranslation();
-  const [families, setFamilies] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [editor, setEditor] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [selectedSubFamily, setSelectedSubFamily] = useState(null);
-  const [search, setSearch] = useState('');
-  const visibleFamilies = families.filter(f => `${f.name} ${f.subFamilies.map(sub => sub.name).join(' ')}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   const { can } = usePermissions();
-  const canManage = can(PERMISSIONS.PRODUCTS.MANAGE);
-
-  async function loadFamilies() {
-    setLoading(true);
-    try { const response = await getFamilies({ isAdmin: true }); setFamilies(response?.data?.families || []); }
-    catch { toast.error(t("admin.families.failed_to_load_families")); }
-    finally { setLoading(false); }
+  const manage = can(PERMISSIONS.PRODUCTS.MANAGE);
+  const [data, setData] = useState(null);
+  const [expanded, setExpanded] = useState({});
+  const [filter, setFilter] = useState("");
+  const queryText = filter.trim().toLocaleLowerCase();
+  const matches = (item) => item.name.toLocaleLowerCase().includes(queryText);
+  const [dialog, setDialog] = useState(null);
+  const [failed, setFailed] = useState(false);
+  function refresh() {
+    groups
+      .getFamilies({ isAdmin: true })
+      .then((response) => {
+        setFailed(false);
+        setData(response.data);
+      })
+      .catch(() => setFailed(true));
   }
-  useEffect(() => { loadFamilies(); }, []);
-
-  return (
-    <section className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-      <header className="sw-page-header">
-          <h1 className="text-2xl font-semibold text-slate-950">{t("admin.families.families")}</h1>
-          <div className="flex gap-2"><Button aria-label={t("catalog.retry")} variant="outline" onClick={loadFamilies} disabled={loading}><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /></Button>{canManage && <Button onClick={() => setEditor({ kind: 'family' })} className="gap-2 bg-blue-600 text-white"><Plus size={16} /> {t("admin.families.create_family")}</Button>}</div>
-        </header>
-
-        <label className="mb-4 block text-sm font-medium">{t("admin.common.search")}<input type="search" value={search} onChange={event => setSearch(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 focus-visible:outline-2 focus-visible:outline-blue-600" /></label>
-        {loading ? <div className="space-y-4">{[1, 2, 3].map((n) => <div key={n} className="h-28 animate-pulse rounded-lg bg-white" />)}</div> : families.length === 0 ? <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center"><FolderTree className="mx-auto text-slate-300" /><h2 className="mt-3 font-semibold">{t("admin.families.no_families_yet")}</h2><p className="mt-1 text-sm text-slate-500">{t("admin.families.create_the_first_family_then_add_its_sub_families")}</p></div> : <div className="space-y-4">
-          {visibleFamilies.length === 0 && <p role="status" className="p-4 text-sm text-slate-600">{t("commerce.empty")}</p>}{visibleFamilies.map((family) => <details key={family._id} open className="group overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-3 sm:p-4"><div className="flex min-w-0 items-center gap-3">{family.image ? <img src={family.image} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <div className="grid h-12 w-12 place-items-center rounded-xl bg-blue-50 text-blue-600"><FolderTree size={20} /></div>}<div><div className="flex items-center gap-2"><ChevronRight size={17} className="transition motion-reduce:transition-none rtl:rotate-180 group-open:rotate-90 rtl:group-open:rotate-90" /><h2 className="font-semibold text-slate-950">{family.name}</h2>{!family.isActive && <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px]">{t("admin.families.hidden")}</span>}</div><p className="ms-7 text-xs text-slate-400">{family.subFamilyCount} {t("admin.families.sub_families_count_label")}</p></div></div><span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">{family.productCount} {t("admin.families.product_count_label")}</span></summary>
-            <div className="border-t border-slate-100 p-3 sm:p-4">
-              {canManage && <div className="mb-5 flex flex-wrap gap-2"><Button variant="outline" onClick={() => setEditor({ kind: 'family', initial: family })} className="gap-2"><Pencil size={14} /> {t("admin.families.edit_family")}</Button><Button variant="outline" onClick={() => setEditor({ kind: 'subFamily', familyId: family._id })} className="gap-2"><Plus size={14} /> {t("admin.families.add_sub_family")}</Button><Button variant="outline" onClick={() => setDeleteTarget({ kind: 'family', entity: family })} className="ms-auto gap-2 text-red-600"><Trash2 size={14} /> {t("admin.families.delete")}</Button></div>}
-              <div className="space-y-2">{family.subFamilies.length === 0 ? <p className="rounded-lg bg-slate-50 p-5 text-sm text-slate-500">{t("admin.families.no_sub_families")}</p> : family.subFamilies.map((sub) => <div key={sub._id} className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 sm:flex-row sm:items-center"><button type="button" onClick={() => setSelectedSubFamily({ family, subFamily: sub })} className="min-w-0 flex-1 text-start"><div className="flex items-center gap-2"><h3 className="font-semibold text-slate-900">{sub.name}</h3>{!sub.isActive && <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px]">{t("admin.families.hidden")}</span>}</div><p className="text-xs text-slate-400">{t("admin.families.order")} {sub.order || 0}</p></button><span className="text-xs font-semibold text-slate-500">{sub.productCount} {t("admin.families.product_count_label")}</span><div className="flex gap-1">{canManage && <><Button aria-label={[t("admin.families.edit_sub_family"), sub.name].join(" ")} variant="outline" onClick={() => setEditor({ kind: 'subFamily', familyId: family._id, initial: sub })}><Pencil size={14} /></Button><Button aria-label={[t("admin.families.delete"), sub.name].join(" ")} variant="outline" onClick={() => setDeleteTarget({ kind: 'subFamily', entity: sub })} className="text-red-600"><Trash2 size={14} /></Button></>}</div></div>)}</div>
-            </div>
-          </details>)}
-        </div>}
+  useEffect(refresh, []);
+  function row(item, parent) {
+    const matchingChild = queryText && item.subFamilies?.some(matches);
+    if (queryText && !parent && !matches(item) && !matchingChild) return null;
+    const open = expanded[item._id] ?? Boolean(matchingChild);
+    const query = new URLSearchParams({
+      family: parent?.slug || item.slug || "_none",
+      ...(parent ? { subFamily: item.slug } : {}),
+    });
+    const to = routes.products.list.fullPath + "?" + query;
+    return (
+      <div key={item._id} className="border-t border-slate-100">
+        <div
+          className={
+            "flex items-center gap-2 p-2 text-sm " +
+            (parent ? "bg-slate-50 ps-9" : "")
+          }
+        >
+          {item.slug && !parent && (
+            <button
+              className="p-2"
+              aria-label={item.name}
+              aria-expanded={!!open}
+              onClick={() => setExpanded({ ...expanded, [item._id]: !open })}
+            >
+              {open ? (
+                <ChevronDown size={16} />
+              ) : (
+                <ChevronRight className="rtl:rotate-180" size={16} />
+              )}
+            </button>
+          )}
+          {item.image && (
+            <img
+              className="size-9 rounded object-cover"
+              alt=""
+              src={item.image}
+            />
+          )}
+          <Link
+            className="min-w-0 flex-1 break-words font-medium hover:underline"
+            to={to}
+          >
+            {item.name}
+          </Link>
+          <span className="text-slate-500">
+            {item.productCount} {t("products.results_label")}
+          </span>
+          {manage && item.slug && (
+            <select
+              aria-label={item.name + " · " + t("admin.common.actions")}
+              className="h-10 w-14 cursor-pointer rounded border border-slate-200 bg-white px-2"
+              value=""
+              onChange={(e) =>
+                setDialog({ action: e.target.value, item, parent })
+              }
+            >
+              <option disabled value="">
+                •••
+              </option>
+              {[
+                "rename",
+                parent ? "move" : "child",
+                "add",
+                "image",
+                "delete",
+              ].map((a) => (
+                <option key={a} value={a}>
+                  {t("groups." + a)}
+                </option>
+              ))}
+            </select>
+          )}
+          <Link className="hidden p-2 text-blue-700 sm:block" to={to}>
+            {t("groups.view")}
+          </Link>
+        </div>
+        {open && item.subFamilies.map((child) => row(child, item))}
+        {open && manage && (
+          <button
+            className="min-h-10 ps-10 text-sm text-blue-700"
+            onClick={() => setDialog({ action: "child", item })}
+          >
+            + {t("groups.child")}
+          </button>
+        )}
       </div>
-      {editor && <EntityEditor {...editor} onClose={() => setEditor(null)} onSaved={loadFamilies} />}
-      {deleteTarget && <DeleteDialog target={deleteTarget} families={families} onClose={() => setDeleteTarget(null)} onDeleted={loadFamilies} />}
-      {selectedSubFamily && <SubFamilyProductsDialog {...selectedSubFamily} canManage={canManage} onClose={() => setSelectedSubFamily(null)} onChanged={loadFamilies} />}
+    );
+  }
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{t("groups.title")}</h1>
+        {manage && (
+          <Action primary onClick={() => setDialog({ action: "create" })}>
+            + {t("groups.create")}
+          </Action>
+        )}
+      </div>
+      <Input
+        type="search"
+        className="mb-3"
+        value={filter}
+        aria-label={t("admin.common.search")}
+        placeholder={t("admin.common.search")}
+        onChange={(e) => {
+          setFilter(e.target.value);
+          setExpanded({});
+        }}
+      />
+      {failed && <Action onClick={refresh}>{t("admin.common.refresh")}</Action>}
+      {data && (
+        <div className="rounded-xl border border-slate-200 bg-white">
+          {row({
+            _id: "none",
+            name: t("groups.unassigned"),
+            productCount: data.unassigned,
+          })}
+          {data.families.map((f) => row(f))}
+        </div>
+      )}
+      {dialog && (
+        <GroupDialog
+          {...dialog}
+          families={data.families}
+          close={() => setDialog(null)}
+          refresh={refresh}
+        />
+      )}
     </section>
   );
 }

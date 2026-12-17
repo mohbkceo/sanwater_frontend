@@ -1,3 +1,4 @@
+import { imageProps } from "@/lib/website";
 import React, { useEffect, useRef, useState } from "react";
 
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -314,7 +315,7 @@ function NavBar({ className, ...props }) {
 
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const { lang, setLang, t } = useTranslation();
+  const { lang, setLang, t, page, copy, settings } = useTranslation();
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -331,6 +332,7 @@ function NavBar({ className, ...props }) {
 
   const links = getLinks(t);
   const ctaBtn = getCtaBtn(t);
+  if(settings?.contactLink) ctaBtn.href=settings.contactLink;
 
   const isRTL = lang === "ar";
 
@@ -388,8 +390,7 @@ function NavBar({ className, ...props }) {
             className="flex h-11 w-[68px] shrink-0 items-center justify-center rounded-full px-2 hover:bg-white/50"
           >
             <motion.img
-              src="./logo.svg"
-              alt="San Water"
+              {...imageProps(page,"logo","/logo.svg",copy?.("logoAlt",copy("site.name","San Water"))||"San Water")}
               whileTap={{ scale: 0.94 }}
               transition={spring}
               className="w-full"

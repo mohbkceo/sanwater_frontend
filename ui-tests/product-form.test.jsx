@@ -40,13 +40,13 @@ describe("admin product editor", () => {
     expect(container.querySelector('input[name="serialNumber"]')).toBeNull();
     fireEvent.change(container.querySelector('input[name="name"]'), { target: { value: "Brass mixer" } });
     fireEvent.change(container.querySelector('input[name="productId"]'), { target: { value: "BM-10" } });
-    fireEvent.change(container.querySelector('input[name="productPrice"]'), { target: { value: "1500" } });
+    expect(container.querySelector('input[name="productPrice"]')).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: "create_product" })[0]);
 
     await waitFor(() => expect(mocks.createProduct).toHaveBeenCalledOnce());
     const payload = mocks.createProduct.mock.calls[0][0];
-    expect(payload).toMatchObject({ name: "Brass mixer", productId: "BM-10", status: "draft", isActive: false, prices: { productPrice: 1500 } });
-    expect(payload.prices).not.toHaveProperty('shippingPrice');
+    expect(payload).toMatchObject({ name: "Brass mixer", productId: "BM-10", status: "draft", isActive: false, family: null, subFamily: null });
+    expect(payload).not.toHaveProperty('prices');
     expect(payload).not.toHaveProperty("serialNumber");
     expect(payload).not.toHaveProperty("seo");
     expect(mocks.getFamilies).toHaveBeenCalledOnce();
@@ -56,7 +56,7 @@ describe("admin product editor", () => {
     mocks.getFamilies.mockResolvedValue({ data: { families: [] } });
     mocks.updateProduct.mockResolvedValue({});
     const product = {
-      serialNumber: "EC-123", name: "Mixer", productId: "M5",
+      serialNumber: "EC-123", isEcommerce:true, name: "Mixer", productId: "M5",
       slug: "legacy-mixer", seo: { canonicalUrl: "https://example.test/mixer" },
       description: "Original customer description", prices: { productPrice: 300, shippingPrice: 44 },
       productVariants: [{ variantType: "color", variants: [{ variantData: "Chrome" }] }],

@@ -1,3 +1,4 @@
+import { imageProps } from "@/lib/website";
 import React from "react";
 import { CtaButton, RotateWords } from "@/components";
 import {
@@ -30,10 +31,13 @@ const getButtons = (t) => ({
 });
 
 function Hero() {
-  const { t } = useTranslation();
+  const { t,settings,page,copy } = useTranslation();
 
   const HERO_CONTENT = getHeroContent(t);
   const BUTTONS = getButtons(t);
+  BUTTONS.primary.label=copy("hero.primary",BUTTONS.primary.label);
+  BUTTONS.primary.href=settings.primaryLink||settings.contactLink||BUTTONS.primary.href;
+  BUTTONS.secondary.href=settings.secondaryLink||BUTTONS.secondary.href;
 
   return (
     <main className="relative rounded-3xl isolate overflow-hidden bg-white text-slate-950 selection:bg-blue-100 selection:text-blue-900">
@@ -83,7 +87,7 @@ function Hero() {
 
               <div className="max-w-3xl text-start">
                 <RotateWords
-                  words={HERO_CONTENT.subTitle}
+                  key={HERO_CONTENT.subTitle.join("|")} words={HERO_CONTENT.subTitle}
                   text={HERO_CONTENT.mainTitle}
                   className="
                     text-[3.5rem]
@@ -181,9 +185,7 @@ function Hero() {
                 "
               >
                 <img
-                  src="./products/p1.webp"
-                  alt=""
-                  aria-hidden="true"
+                  {...imageProps(page,"heroImage","/products/p1.webp",copy("heroImageAlt",""))}
                   className="
                     relative
                     z-10
@@ -224,7 +226,7 @@ function Hero() {
                 </div>
 
                 <p className="text-sm leading-6 text-slate-600">
-                  {HERO_CONTENT.subTitle}
+                  {HERO_CONTENT.subTitle.join(" ")}
                 </p>
               </div>
 

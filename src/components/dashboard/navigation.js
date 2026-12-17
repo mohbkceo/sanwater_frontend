@@ -59,7 +59,7 @@ export const navigationSections = [
   },
   {
     key: "content", label: "ops.navContent", items: [
-      ["ops.navWebsite", routes.content.fullPath, CONTENT.VIEW, PanelsTopLeft, (p) => p === routes.content.fullPath || p === routes.content.children.sales.fullPath],
+      ["ops.navWebsite", routes.content.fullPath, [CONTENT.VIEW,CONTENT.MANAGE], PanelsTopLeft, (p) => p === routes.content.fullPath || p === routes.content.children.sales.fullPath],
       ["ops.navNews", routes.content.children.news.fullPath, CONTENT.VIEW, Newspaper],
     ],
   },

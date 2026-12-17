@@ -1,3 +1,4 @@
+import { useTranslation } from "@/lib/i18n";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@/lib/springs";
 
 function RequestQuoteModal({ product, onClose }) {
+  const {t,copy}=useTranslation();
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
@@ -259,11 +261,11 @@ function RequestQuoteModal({ product, onClose }) {
                   sm:text-3xl
                 "
               >
-                Demander un devis
+                {t("why_choose_us.get_a_quote")}
               </h2>
 
               <p className="mt-1.5 text-sm leading-6 text-slate-500">
-                Recevez une proposition adaptée à votre besoin.
+                {copy("site.quote",t("contact.help_text"))}
               </p>
             </div>
 
@@ -468,9 +470,9 @@ function RequestQuoteModal({ product, onClose }) {
                       {productName}
                     </p>
 
-                    {productSerial && (
+                    {product.productId && (
                       <p className="mt-0.5 text-xs text-slate-400">
-                        Référence : {productSerial}
+                        {product.productId}
                       </p>
                     )}
                   </div>

@@ -11,7 +11,7 @@ export function RotateWords({text = "Rotate", words = ["Word 1", "Word 2", "Word
         }, 3000)
 
         return () => clearInterval(interval)
-  }, [])
+  }, [words.length])
 
 return (
  

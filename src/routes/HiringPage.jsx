@@ -70,7 +70,7 @@ function HiringPage() {
 
   const [expandedJobs, setExpandedJobs] = useState(() => new Set());
 
-  const { t } = useTranslation();
+  const { settings, t } = useTranslation();
 
   const prefersReducedMotion = useReducedMotion();
 
@@ -383,7 +383,7 @@ function HiringPage() {
                 </a>
 
                 <a
-                  href="mailto:hr@sanwater-dz.com"
+                  href={"mailto:"+(settings?.hrEmail||"hr@sanwater-dz.com")}
                   className="
                     inline-flex
                     h-11
@@ -1103,6 +1103,7 @@ function LoadingState({ t }) {
 /* ========================================================================== */
 
 function EmptyState({ hasFilters, t }) {
+  const { settings }=useTranslation();
   return (
     <div
       className="
@@ -1168,7 +1169,7 @@ function EmptyState({ hasFilters, t }) {
       </p>
 
       <a
-        href="mailto:hr@sanwater-dz.com"
+        href={"mailto:"+(settings?.hrEmail||"hr@sanwater-dz.com")}
         className="
           mt-5
           inline-flex

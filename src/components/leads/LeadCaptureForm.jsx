@@ -106,7 +106,7 @@ export default function LeadCaptureForm() {
         <Field label="Produit *" icon={Package}>
           <select className={field} name="productIdentifier" value={form.productIdentifier} onChange={change} required disabled={loadingProducts}>
             <option value="">{loadingProducts ? "Chargement..." : "Sélectionner un produit"}</option>
-            {products.map((product) => <option key={product._id} value={product.serialNumber}>{product.name || product.productId} — {product.serialNumber}</option>)}
+            {products.map((product) => <option key={product._id} value={product.serialNumber}>{[product.name,product.productId].filter(Boolean).join(" — ")}</option>)}
           </select>
         </Field>
         <Field label="Quantité *"><input className={field} name="quantity" type="number" min="1" max="100000" value={form.quantity} onChange={change} required /></Field>
